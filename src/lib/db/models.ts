@@ -811,5 +811,104 @@ const SyncOperationLogSchema = new Schema<ISyncOperationLog>(
   { timestamps: true }
 );
 
+export interface IAIConversation extends Document {
+  conversationId: string;
+  deviceId: string;
+  title: string;
+  summary: string;
+  lastMessageAt: Date;
+}
+
+const AIConversationSchema = new Schema<IAIConversation>(
+  {
+    conversationId: { type: String, required: true, unique: true, index: true },
+    deviceId: { type: String, default: "owner", index: true },
+    title: { type: String, required: true, trim: true, maxlength: 140 },
+    summary: { type: String, default: "", maxlength: 1000 },
+    lastMessageAt: { type: Date, default: Date.now, index: true },
+  },
+  { timestamps: true }
+);
+
+export interface IAIMessageToolCall {
+  toolName: string;
+  status: string;
+  actionLogId?: string;
+  message: string;
+  undoable?: boolean;
+  requiresConfirmation?: boolean;
+}
+
+export interface IAIMessage extends Document {
+  conversationId: string;
+  role: "user" | "assistant" | "system";
+  content: string;
+  languageDetected?: string;
+  layerUsed?: string;
+  modelUsed?: string;
+  toolCalls: IAIMessageToolCall[];
+}
+
+const AIMessageSchema = new Schema<IAIMessage>(
+  {
+    conversationId: { type: String, required: true, index: true },
+    role: { type: String, enum: ["user", "assistant", "system"], required: true },
+    content: { type: String, required: true, maxlength: 16000 },
+    languageDetected: { type: String, default: "English" },
+    layerUsed: { type: String, default: "" },
+    modelUsed: { type: String, default: "" },
+    toolCalls: { type: Schema.Types.Mixed, default: [] },
+  },
+  { timestamps: true }
+);
+AIMessageSchema.index({ conversationId: 1, createdAt: 1 });
+
+export interface IAIMemory extends Document {
+  key: string;
+  category: "preference" | "study_goal" | "schedule" | "context" | "instruction";
+  content: string;
+  source: "auto" | "manual";
+  active: boolean;
+}
+
+const AIMemorySchema = new Schema<IAIMemory>(
+  {
+    key: { type: String, required: true, unique: true, trim: true, maxlength: 100 },
+    category: {
+      type: String,
+      enum: ["preference", "study_goal", "schedule", "context", "instruction"],
+      default: "preference",
+      index: true,
+    },
+    content: { type: String, required: true, trim: true, maxlength: 600 },
+    source: { type: String, enum: ["auto", "manual"], default: "manual" },
+    active: { type: Boolean, default: true, index: true },
+  },
+  { timestamps: true }
+);
+
+export interface IReminder extends Document {
+  title: string;
+  remindAt: string;
+  taskId?: string;
+  notes: string;
+  status: "scheduled" | "triggered" | "dismissed";
+}
+
+const ReminderSchema = new Schema<IReminder>(
+  {
+    title: { type: String, required: true, trim: true, maxlength: 200 },
+    remindAt: { type: String, required: true, index: true },
+    taskId: { type: String },
+    notes: { type: String, default: "" },
+    status: { type: String, enum: ["scheduled", "triggered", "dismissed"], default: "scheduled" },
+  },
+  { timestamps: true }
+);
+
 export const CommuteCardModel = getModel<ICommuteCard>("CommuteCard", CommuteCardSchema);
 export const SyncOperationLogModel = getModel<ISyncOperationLog>("SyncOperationLog", SyncOperationLogSchema);
+export const AIConversationModel = getModel<IAIConversation>("AIConversation", AIConversationSchema);
+export const AIMessageModel = getModel<IAIMessage>("AIMessage", AIMessageSchema);
+export const AIMemoryModel = getModel<IAIMemory>("AIMemory", AIMemorySchema);
+export const ReminderModel = getModel<IReminder>("Reminder", ReminderSchema);

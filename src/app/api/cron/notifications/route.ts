@@ -5,6 +5,7 @@ import {
   AssignmentModel,
   LearningGapModel,
   NotificationItemModel,
+  ReminderModel,
   TaskModel,
   UserSettingsModel,
 } from "@/lib/db/models";
@@ -117,6 +118,31 @@ export async function POST(req: NextRequest) {
       sentAt: new Date(),
     });
     dispatched.push("weekly_report");
+  }
+
+  // 6. Due Reminders created by AI Companion
+  const { minute } = getISTHourMinute();
+  const nowStamp = `${today} ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  const dueReminders = await ReminderModel.find({
+    status: "scheduled",
+    remindAt: { $lte: nowStamp },
+  }).limit(10);
+  for (const rem of dueReminders) {
+    await NotificationItemModel.create({
+      type: "task_reminder",
+      title: `Reminder: ${rem.title}`,
+      body: rem.notes || `Scheduled for ${rem.remindAt}`,
+      actionUrl: "/ai",
+      sentAt: new Date(),
+    });
+    await sendWebPushToAllDevices({
+      title: `SHIV Reminder: ${rem.title}`,
+      body: rem.notes || "Check SHIV AI Companion",
+      url: "/ai",
+    });
+    rem.status = "triggered";
+    await rem.save();
+    dispatched.push("ai_reminder");
   }
 
   return NextResponse.json({ ok: true, dispatched, timestamp: new Date().toISOString() });

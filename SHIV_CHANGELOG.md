@@ -1,6 +1,10 @@
 # SHIV — Changelog
 
-
+## [0.5.0] - 2026-12-09 (Personal AI Companion & Autonomous Task Manager)
+- **Conversational AI Chat Interface**: Replaced the single-shot command console at `/ai` with `AICompanionChat` (`src/components/AICompanionChat.tsx`) featuring SSE streaming responses, typing indicator, conversation history sidebar (create/switch/delete), auto-scroll, message timestamps, provider/layer telemetry badges, quick EN/Gujarati/Hinglish prompts, Web Speech voice input (`en-IN`/`hi-IN`/`gu-IN`), offline `localStorage` + IndexedDB fallback (`SYNC PENDING`), inline action Confirm/Cancel & Undo buttons, Persistent Memory viewer/editor, and Audit Log tab.
+- **Companion Engine & Streaming (`src/lib/ai/companion.ts`)**: Added conversational vs autonomous-tool classification (`shouldExecuteAutonomousTool`), study preference/schedule memory extraction (`extractMemoryCandidates`), prompt-injection and secret guards (`isPromptInjectionAttempt`, `containsSensitiveSecret`), Ollama streaming (`/api/chat`) on laptop, Gemini streaming (`:streamGenerateContent?alt=sse`) on cloud/fallback, and Layer 1 offline response fallback.
+- **Backend APIs & Models (`src/lib/db/models.ts`, `src/app/api/ai/chat`, `/api/ai/conversations`, `/api/ai/memory`, `src/app/api/cron/notifications`)**: Added `AIConversationModel`, `AIMessageModel`, `AIMemoryModel`, and `ReminderModel`; added autonomous tools `getTasks`, `getPendingTasks`, `getDailyPlan`, `getProgress`, `suggestSchedule`, and `createReminder` with snake_case aliases (`create_task`, `update_task`, `reschedule_task`, `complete_task`, `get_tasks`, `get_pending_tasks`, `get_daily_plan`, `create_daily_plan`, `get_progress`, `suggest_schedule`, `create_reminder`) and `sanitizeToolArgs()` parameter protection.
+- **Verification**: Verified `npm run typecheck` (0 errors), `npm test` (23/23 tests passing), and `npm run build` (47 routes built cleanly).
 
 ## [0.4.0] - 2026-12-09 (Android Capacitor Debug APK)
 - Added Capacitor Android project (`com.shiv.study` / `SHIV`), icons, splash screen, status bar, back button, and HTTPS-first security config.

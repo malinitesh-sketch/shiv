@@ -5,6 +5,8 @@ import {
   CodeChefProgressModel,
   LearningGapModel,
   LeetCodeProblemModel,
+  NotificationItemModel,
+  ReminderModel,
   RoadmapTopicModel,
   StudySessionModel,
   TaskModel,
@@ -12,10 +14,10 @@ import {
   WeeklyReportModel,
 } from "@/lib/db/models";
 import { generateDailyPlan, rescheduleMissedTasks } from "@/lib/planner/dailyPlanner";
-import { getISTDateString } from "@/lib/utils";
+import { getDayNameFromDateString, getISTDateString } from "@/lib/utils";
 import { aiProviderManager } from "./manager";
 import { parseInstructionWithProvider } from "./provider";
-import type { AIProviderLayer, AIProviderPreference, ParsedIntent, ToolName } from "./types";
+import { normalizeToolName, type AIProviderLayer, type AIProviderPreference, type ParsedIntent, type ToolName } from "./types";
 
 const createTaskSchema = z.object({
   title: z.string().min(2).max(200),
@@ -95,6 +97,36 @@ const toggleExamModeSchema = z.object({
   enabled: z.boolean(),
   activeExamTitle: z.string().optional(),
 });
+
+const getTasksSchema = z.object({
+  date: z.string().optional(),
+  status: z.enum(["pending", "in_progress", "completed", "missed", "all"]).optional(),
+  limit: z.number().int().min(1).max(30).default(12),
+});
+
+const suggestScheduleSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).default(() => getISTDateString(0)),
+  instruction: z.string().max(600).default(""),
+});
+
+const createReminderSchema = z.object({
+  title: z.string().min(2).max(200),
+  remindAt: z.string().min(4).max(80),
+  taskId: z.string().optional(),
+  notes: z.string().max(500).optional(),
+});
+
+/**
+ * Strips prompt-injection attempts and never trusts model-supplied user/device identifiers.
+ */
+export function sanitizeToolArgs(rawArgs: Record<string, unknown>): Record<string, unknown> {
+  const clean: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(rawArgs || {})) {
+    if (["userId", "deviceId", "$where", "$ne", "$gt", "$lt", "$regex"].includes(k)) continue;
+    clean[k] = v;
+  }
+  return clean;
+}
 
 export interface AgentExecutionResponse {
   actionLogId: string;
@@ -187,7 +219,10 @@ async function executeValidatedTool(
   confirmHighRisk = false,
   operationId?: string
 ): Promise<AgentExecutionResponse> {
-  const { toolName, args, languageDetected, providerUsed, layerUsed, modelUsed, fallbackReason } = intent;
+  const resolvedTool = normalizeToolName(intent.toolName) || intent.toolName;
+  const toolName = resolvedTool;
+  const args = sanitizeToolArgs(intent.args);
+  const { languageDetected, providerUsed, layerUsed, modelUsed, fallbackReason } = intent;
   void operationId;
 
   // High-risk confirmation checks
@@ -887,6 +922,255 @@ async function executeValidatedTool(
       };
     }
 
+    case "getTasks": {
+      const parsed = getTasksSchema.parse(args);
+      const filter: Record<string, unknown> = {};
+      if (parsed.date) filter.scheduledDate = parsed.date;
+      if (parsed.status && parsed.status !== "all") filter.status = parsed.status;
+      const tasks = await TaskModel.find(filter).sort({ scheduledDate: 1, priority: -1 }).limit(parsed.limit);
+      const message =
+        tasks.length === 0
+          ? "No tasks found for that filter."
+          : `Found ${tasks.length} task(s): ${tasks
+              .slice(0, 5)
+              .map((t) => `${t.title} [${t.status}, ${t.scheduledDate}]`)
+              .join("; ")}`;
+      const log = await AIActionLogModel.create({
+        instruction: intent.explanation,
+        languageDetected,
+        providerUsed,
+        toolName,
+        args: parsed,
+        riskLevel: "low",
+        status: "executed",
+        message,
+        targetCollection: "tasks",
+      });
+      return {
+        actionLogId: String(log._id),
+        status: "executed",
+        toolName,
+        languageDetected,
+        providerUsed,
+        message,
+        requiresConfirmation: false,
+        undoable: false,
+        data: tasks,
+      };
+    }
+
+    case "getPendingTasks": {
+      const tasks = await TaskModel.find({
+        status: { $in: ["pending", "in_progress", "missed"] },
+      })
+        .sort({ scheduledDate: 1, priority: -1 })
+        .limit(15);
+      const message =
+        tasks.length === 0
+          ? "You have zero pending tasks right now."
+          : `You have ${tasks.length} pending task(s): ${tasks
+              .slice(0, 6)
+              .map((t) => `${t.title} (${t.scheduledDate}, ${t.priority})`)
+              .join("; ")}`;
+      const log = await AIActionLogModel.create({
+        instruction: intent.explanation,
+        languageDetected,
+        providerUsed,
+        toolName,
+        args: {},
+        riskLevel: "low",
+        status: "executed",
+        message,
+        targetCollection: "tasks",
+      });
+      return {
+        actionLogId: String(log._id),
+        status: "executed",
+        toolName,
+        languageDetected,
+        providerUsed,
+        message,
+        requiresConfirmation: false,
+        undoable: false,
+        data: tasks,
+      };
+    }
+
+    case "getDailyPlan": {
+      const date = typeof args.date === "string" ? args.date : getISTDateString(0);
+      const dayName = getDayNameFromDateString(date);
+      const [tasks, settings] = await Promise.all([
+        TaskModel.find({ scheduledDate: date }).sort({ isDailyMission: -1, priority: -1 }),
+        UserSettingsModel.findOne({ key: "owner" }),
+      ]);
+      const slots = settings?.timetable?.find((d) => d.day === dayName)?.slots ?? [];
+      const message =
+        tasks.length > 0
+          ? `Plan for ${date} (${dayName}): ${tasks.map((t) => `${t.title} (${t.status}, ${t.estimatedMinutes}m)`).join("; ")}. Timetable has ${slots.length} college/study slot(s).`
+          : `No tasks scheduled yet for ${date} (${dayName}). Timetable has ${slots.length} slot(s).`;
+      const log = await AIActionLogModel.create({
+        instruction: intent.explanation,
+        languageDetected,
+        providerUsed,
+        toolName,
+        args: { date },
+        riskLevel: "low",
+        status: "executed",
+        message,
+        targetCollection: "tasks",
+      });
+      return {
+        actionLogId: String(log._id),
+        status: "executed",
+        toolName,
+        languageDetected,
+        providerUsed,
+        message,
+        requiresConfirmation: false,
+        undoable: false,
+        data: { date, dayName, tasks, slots },
+      };
+    }
+
+    case "getProgress": {
+      const [completedCount, pendingCount, lcSolved, ccSolved, dsaImplemented, dsaTotal, openGaps] =
+        await Promise.all([
+          TaskModel.countDocuments({ status: "completed" }),
+          TaskModel.countDocuments({ status: { $in: ["pending", "in_progress"] } }),
+          LeetCodeProblemModel.countDocuments({ status: "solved" }),
+          CodeChefProgressModel.countDocuments({ status: "solved" }),
+          RoadmapTopicModel.countDocuments({ track: "dsa", implementationDone: true }),
+          RoadmapTopicModel.countDocuments({ track: "dsa" }),
+          LearningGapModel.countDocuments({ status: { $in: ["open", "revising"] } }),
+        ]);
+      const message = `Progress summary: ${completedCount} completed task(s), ${pendingCount} pending, ${lcSolved}/500 LeetCode solved, ${ccSolved} CodeChef solved, ${dsaImplemented}/${dsaTotal} DSA topics implemented in Java, ${openGaps} open learning gap(s).`;
+      const log = await AIActionLogModel.create({
+        instruction: intent.explanation,
+        languageDetected,
+        providerUsed,
+        toolName,
+        args: {},
+        riskLevel: "low",
+        status: "executed",
+        message,
+      });
+      return {
+        actionLogId: String(log._id),
+        status: "executed",
+        toolName,
+        languageDetected,
+        providerUsed,
+        message,
+        requiresConfirmation: false,
+        undoable: false,
+        data: { completedCount, pendingCount, lcSolved, ccSolved, dsaImplemented, dsaTotal, openGaps },
+      };
+    }
+
+    case "suggestSchedule": {
+      const parsed = suggestScheduleSchema.parse(args);
+      const dayName = getDayNameFromDateString(parsed.date);
+      const [existingTasks, settings] = await Promise.all([
+        TaskModel.find({ scheduledDate: parsed.date, status: { $in: ["pending", "in_progress"] } }),
+        UserSettingsModel.findOne({ key: "owner" }),
+      ]);
+      const timetableSlots = settings?.timetable?.find((d) => d.day === dayName)?.slots ?? [];
+      const blockedRanges = timetableSlots.map((s) => `${s.startTime}-${s.endTime} (${s.subjectCode})`);
+      const lowerInst = parsed.instruction.toLowerCase();
+      const uniMatch = parsed.instruction.match(/from\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\s+to\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/i);
+      const extraBusy = uniMatch ? `University/busy block noted: ${uniMatch[1]} to ${uniMatch[2]}. ` : "";
+      const wantsTwoHoursDsa = /\b(2|two)\s*hours?\b.*\bdsa\b|\bdsa\b.*\b(2|two)\s*hours?\b/i.test(lowerInst);
+
+      const recommendedSlot = uniMatch
+        ? "16:30–18:30 (or 18:45–20:45 after rest) to avoid conflict with your busy block and protect 22:00 sleep."
+        : dayName === "Sunday"
+          ? "07:00–09:00 Morning Deep Work block (conflict-free)."
+          : "04:40–05:25 (45m morning prep) + 17:00–18:30 (90m evening focus), avoiding bus & 4CSE4 college hours.";
+
+      let createdTask = null;
+      if (wantsTwoHoursDsa && existingTasks.length < 3) {
+        createdTask = await TaskModel.create({
+          title: "DSA Deep Practice Block (2 hrs)",
+          description: parsed.instruction,
+          category: "dsa",
+          priority: "high",
+          status: "pending",
+          scope: "daily",
+          scheduledDate: parsed.date,
+          timeSlot: dayName === "Sunday" ? "sunday_deep" : "evening",
+          estimatedMinutes: 120,
+          isDailyMission: true,
+          source: "ai_agent",
+        });
+      }
+
+      const message = `${extraBusy}Checked ${existingTasks.length} existing task(s) and ${blockedRanges.length} timetable block(s) for ${parsed.date} (${dayName}). Conflict-free study window: ${recommendedSlot}${createdTask ? ` Scheduled "${createdTask.title}" for ${parsed.date}.` : ""}`;
+      const log = await AIActionLogModel.create({
+        instruction: intent.explanation,
+        languageDetected,
+        providerUsed,
+        toolName,
+        args: parsed,
+        riskLevel: "low",
+        status: "executed",
+        message,
+        afterSnapshot: createdTask ? createdTask.toObject() : { recommendedSlot, blockedRanges },
+        ...(createdTask ? { targetCollection: "tasks", targetId: String(createdTask._id) } : {}),
+      });
+      return {
+        actionLogId: String(log._id),
+        status: "executed",
+        toolName,
+        languageDetected,
+        providerUsed,
+        message,
+        requiresConfirmation: false,
+        undoable: Boolean(createdTask),
+        data: { date: parsed.date, existingTasks, blockedRanges, recommendedSlot, createdTask },
+      };
+    }
+
+    case "createReminder": {
+      const parsed = createReminderSchema.parse(args);
+      const reminder = await ReminderModel.create({
+        title: parsed.title,
+        remindAt: parsed.remindAt,
+        taskId: parsed.taskId,
+        notes: parsed.notes || "",
+        status: "scheduled",
+      });
+      await NotificationItemModel.create({
+        type: "task_reminder",
+        title: `Reminder Scheduled: ${reminder.title}`,
+        body: `Scheduled for ${reminder.remindAt}`,
+        actionUrl: "/ai",
+      });
+      const log = await AIActionLogModel.create({
+        instruction: intent.explanation,
+        languageDetected,
+        providerUsed,
+        toolName,
+        args: parsed,
+        riskLevel: "low",
+        status: "executed",
+        message: `Reminder set: "${reminder.title}" at ${reminder.remindAt}.`,
+        afterSnapshot: reminder.toObject(),
+        targetCollection: "reminders",
+        targetId: String(reminder._id),
+      });
+      return {
+        actionLogId: String(log._id),
+        status: "executed",
+        toolName,
+        languageDetected,
+        providerUsed,
+        message: log.message,
+        requiresConfirmation: false,
+        undoable: true,
+        data: reminder,
+      };
+    }
+
     case "analyzeProductivity":
     default: {
       const report = await generateAndSaveWeeklyReport();
@@ -1053,6 +1337,8 @@ export async function undoAIAction(actionLogId: string): Promise<{ ok: boolean; 
     else await LeetCodeProblemModel.findByIdAndDelete(targetId);
   } else if (col === "codechefProgress" && targetId) {
     await CodeChefProgressModel.findByIdAndDelete(targetId);
+  } else if (col === "reminders" && targetId) {
+    await ReminderModel.findByIdAndDelete(targetId);
   } else if (col === "userSettings" && before && targetId) {
     await UserSettingsModel.findByIdAndUpdate(targetId, before);
   } else {

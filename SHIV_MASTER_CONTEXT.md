@@ -44,3 +44,12 @@
 - `src/lib/db/connect.ts` uses process environment variables as the single source of truth; Next.js loads local `.env.local`, while Vercel injects production variables. Database errors exposed to API clients are sanitized and never include the URI.
 - This checkout has no `capacitor.config.ts` or Android project, so it cannot configure or build the Android production app.
 - Do not deploy until the Atlas URI has a non-empty valid value, a strong `SHIV_MASTER_PAIRING_SECRET` is present, and database connectivity is verified. Keep `MONGODB_URI` and all secrets out of client code and Git.
+
+## Personal AI Companion & Autonomous Task Manager (Phase 15)
+- **Conversational AI Experience (`src/components/AICompanionChat.tsx`, `src/app/ai/page.tsx`)**: Upgraded `/ai` into a full streaming chat workspace with message bubbles, real-time SSE token rendering, typing indicator, conversation history sidebar (`New Conversation`, switch, delete), auto-scroll, timestamps, provider/layer telemetry badges, EN/ગુજરાતી/Hinglish quick prompts, Web Speech voice input (`en-IN`, `hi-IN`, `gu-IN`), inline confirmation/undo cards, and local offline fallback storage.
+- **Orchestrator & Security (`src/lib/ai/companion.ts`, `src/lib/ai/agent.ts`)**:
+  - `shouldExecuteAutonomousTool()` separates greetings/conceptual questions from task/planner commands so normal chat never creates false tasks.
+  - Supports snake_case tool aliases (`create_task`, `update_task`, `reschedule_task`, `complete_task`, `get_tasks`, `get_pending_tasks`, `get_daily_plan`, `create_daily_plan`, `get_progress`, `suggest_schedule`, `create_reminder`) alongside existing camelCase tools.
+  - `sanitizeToolArgs()`, `isPromptInjectionAttempt()`, and `containsSensitiveSecret()` block prompt-injection attempts, `userId`/`deviceId` spoofing, `$where`/`$regex` injection, and secret leakage into memory.
+  - Streaming routes tokens through Layer 2 local Ollama on laptop (`/api/chat`, `stream: true`) or Layer 3 server-side Gemini (`:streamGenerateContent?alt=sse`) on cloud/fallback, falling back to Layer 1 offline rule-based replies when LLMs or MongoDB are unreachable (`SYNC PENDING`).
+- **MongoDB Models & Endpoints (`src/lib/db/models.ts`)**: Added `AIConversationModel`, `AIMessageModel`, `AIMemoryModel`, and `ReminderModel`; added authenticated endpoints `/api/ai/chat`, `/api/ai/conversations`, `/api/ai/memory`; updated `/api/cron/notifications` to trigger scheduled reminders.

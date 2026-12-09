@@ -142,10 +142,10 @@ export function parseLayer1Offline(rawInstruction: string): ParsedIntent {
     };
   }
 
-  // 2. Reschedule all pending tasks
+  // 2. Reschedule all pending / unfinished tasks
   if (
-    (/\b(reschedule|replan|shift)\b/i.test(lower) &&
-      /\b(all|pending|overdue|missed|badha|saare)\b/i.test(lower)) ||
+    (/\b(reschedule|replan|shift|move)\b/i.test(lower) &&
+      /\b(all|pending|overdue|missed|unfinished|incomplete|badha|saare)\b/i.test(lower)) ||
     /બધા/.test(instruction)
   ) {
     return {
@@ -153,6 +153,83 @@ export function parseLayer1Offline(rawInstruction: string): ParsedIntent {
       toolName: "rescheduleAllPending",
       args: {},
       explanation: "Intelligently reschedule overdue/pending tasks into available slots.",
+    };
+  }
+
+  // 2b. Read tasks / pending tasks / daily plan / progress / schedule suggestions / reminders
+  if (/\b(remind me|reminder|set a reminder|યાદ અપાવજે)\b/i.test(lower)) {
+    const targetDate = resolveRelativeDate(instruction, 0);
+    const timeMatch = instruction.match(/\b(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\b/i);
+    const title = instruction
+      .replace(/\b(remind me|set a reminder|reminder|to|at|tomorrow|today|kale|kal|aaj)\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    return {
+      ...baseMeta,
+      toolName: "createReminder",
+      args: {
+        title: title || instruction.slice(0, 120),
+        remindAt: `${targetDate}${timeMatch ? ` ${timeMatch[1].toUpperCase()}` : ""}`,
+        notes: instruction,
+      },
+      explanation: `Schedule reminder "${title || instruction}" for ${targetDate}${timeMatch ? ` at ${timeMatch[1]}` : ""}.`,
+    };
+  }
+
+  if (/\b(pending tasks?|unfinished tasks?|what is pending|baaki tasks?)\b/i.test(lower)) {
+    return {
+      ...baseMeta,
+      toolName: "getPendingTasks",
+      args: {},
+      explanation: "Fetch pending and overdue tasks.",
+    };
+  }
+
+  if (/\b(show|get|list|view|my)\b.*\b(tasks?|task history)\b/i.test(lower) && !/\b(add|create|delete|move)\b/i.test(lower)) {
+    return {
+      ...baseMeta,
+      toolName: "getTasks",
+      args: { date: /\b(today|tomorrow|yesterday|aaj|kal)\b/i.test(lower) ? resolveRelativeDate(instruction, 0) : undefined },
+      explanation: "Retrieve your tasks from SHIV.",
+    };
+  }
+
+  if (/\b(my progress|how.?s my progress|study progress|dsa progress|leetcode progress|progress dikhao)\b/i.test(lower)) {
+    return {
+      ...baseMeta,
+      toolName: "getProgress",
+      args: {},
+      explanation: "Summarize your real task, DSA, LeetCode, CodeChef, and Python progress.",
+    };
+  }
+
+  if (/\b(suggest.*schedule|university from|college from|keep .* hours? for|free slot|conflict)\b/i.test(lower)) {
+    return {
+      ...baseMeta,
+      toolName: "suggestSchedule",
+      args: {
+        date: resolveRelativeDate(instruction, 0),
+        instruction,
+      },
+      explanation: "Inspect existing schedule and suggest conflict-free study slots.",
+    };
+  }
+
+  if (/\b(show|get|what.?s|view)\b.*\b(daily plan|today.?s plan|tomorrow.?s plan|schedule)\b/i.test(lower)) {
+    return {
+      ...baseMeta,
+      toolName: "getDailyPlan",
+      args: { date: resolveRelativeDate(instruction, 0) },
+      explanation: "Inspect your scheduled missions and timetable.",
+    };
+  }
+
+  if (/\b(plan tomorrow|plan today|create daily plan|daily plan|daily mission|plan my day|aaj no plan|aaj ka plan)\b/i.test(lower)) {
+    return {
+      ...baseMeta,
+      toolName: "generateDailyPlan",
+      args: { date: resolveRelativeDate(instruction, /\btomorrow|kale|kal|કાલે\b/i.test(lower) ? 1 : 0) },
+      explanation: "Generate 2–3 balanced daily missions respecting college & sleep hours.",
     };
   }
 
@@ -171,16 +248,6 @@ export function parseLayer1Offline(rawInstruction: string): ParsedIntent {
       toolName: "analyzeProductivity",
       args: {},
       explanation: "Analyze recent study sessions, learning gaps, and pending workload.",
-    };
-  }
-
-  // 4. Generate daily plan
-  if (/\b(daily plan|daily mission|plan today|today'?s plan|aaj no plan|aaj ka plan)\b/i.test(lower)) {
-    return {
-      ...baseMeta,
-      toolName: "generateDailyPlan",
-      args: { date: resolveRelativeDate(instruction, 0) },
-      explanation: "Generate 2–3 balanced daily missions respecting college & sleep hours.",
     };
   }
 

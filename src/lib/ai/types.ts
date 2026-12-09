@@ -19,6 +19,12 @@ export type ToolName =
   | "rescheduleTask"
   | "rescheduleAllPending"
   | "deleteTask"
+  | "getTasks"
+  | "getPendingTasks"
+  | "getDailyPlan"
+  | "getProgress"
+  | "suggestSchedule"
+  | "createReminder"
   | "createAssignment"
   | "recordLeetCodeProgress"
   | "recordCodeChefProgress"
@@ -28,6 +34,52 @@ export type ToolName =
   | "generateWeeklyReport"
   | "toggleExamMode"
   | "analyzeProductivity";
+
+const TOOL_ALIASES: Record<string, ToolName> = {
+  create_task: "createTask",
+  update_task: "updateTask",
+  complete_task: "completeTask",
+  reschedule_task: "rescheduleTask",
+  reschedule_all_pending: "rescheduleAllPending",
+  delete_task: "deleteTask",
+  get_tasks: "getTasks",
+  get_pending_tasks: "getPendingTasks",
+  get_daily_plan: "getDailyPlan",
+  create_daily_plan: "generateDailyPlan",
+  generate_daily_plan: "generateDailyPlan",
+  get_progress: "getProgress",
+  suggest_schedule: "suggestSchedule",
+  create_reminder: "createReminder",
+};
+
+export function normalizeToolName(raw: string): ToolName | null {
+  const trimmed = raw.trim();
+  if (trimmed in TOOL_ALIASES) return TOOL_ALIASES[trimmed];
+  const valid: Set<string> = new Set([
+    "createTask",
+    "updateTask",
+    "completeTask",
+    "rescheduleTask",
+    "rescheduleAllPending",
+    "deleteTask",
+    "getTasks",
+    "getPendingTasks",
+    "getDailyPlan",
+    "getProgress",
+    "suggestSchedule",
+    "createReminder",
+    "createAssignment",
+    "recordLeetCodeProgress",
+    "recordCodeChefProgress",
+    "createLearningGap",
+    "updateSyllabusProgress",
+    "generateDailyPlan",
+    "generateWeeklyReport",
+    "toggleExamMode",
+    "analyzeProductivity",
+  ]);
+  return valid.has(trimmed) ? (trimmed as ToolName) : null;
+}
 
 export interface ParsedIntent {
   languageDetected: SupportedLanguage;

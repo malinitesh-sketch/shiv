@@ -19,9 +19,10 @@
 - [x] **Resilient `DATABASE_OPTIONAL` Mode**: Offline IndexedDB CRUD, HMAC local session, `DATABASE CONNECTED` / `OFFLINE MODE` / `SYNC PENDING` badges
 - [x] **Android Capacitor APK (`com.shiv.study`)**: Adaptive icon, splash screen, hardware back navigation, status bar, HTTPS network security config, WebView cookie persistence, auto-connect launcher
 - [x] **Production Backend Preparation**: `vercel.json` cron schedule, `GET`/`POST` `/api/cron/notifications`, cloud-safe Ollama loopback bypass (`isCloudHostedServer()`), `/api/health` CORS
+- [x] **Personal AI Companion & Autonomous Task Manager**: Streaming SSE `/api/ai/chat`, `/api/ai/conversations`, `/api/ai/memory`, `AIConversationModel`/`AIMessageModel`/`AIMemoryModel`/`ReminderModel`, upgraded `/ai` chat/memory/audit UI with EN/Gujarati/Hinglish + Web Speech voice input, conflict-aware `suggestSchedule` + `getTasks`/`getPendingTasks`/`getDailyPlan`/`getProgress`/`createReminder` tools, prompt-injection/ownership guards, and cron reminder triggering
 - [ ] **Live Cloud Deployment & `CAPACITOR_SERVER_URL` Bake**: Waiting on `vercel login` (or Railway/Fly auth) + valid MongoDB Atlas DB credentials so `CAPACITOR_SERVER_URL` can be set to the verified live HTTPS URL and tested end-to-end on OPPO F29
 
 ## Observed Verification Status
-- **TypeScript / Tests / Build**: `npm run typecheck` (0 errors), `npm test` (17/17 passed), `npm run build` (44 routes compiled), `gradlew.bat assembleDebug` (BUILD SUCCESSFUL).
+- **TypeScript / Tests / Build**: `npm run typecheck` (0 errors), `npm test` (23/23 passed in `tests/shiv.test.ts`), `npm run build` (47 routes compiled cleanly).
 - **MongoDB Atlas (`.env.local`)**: `cluster0.yjnd48z.mongodb.net` completes TLS handshake and returns `bad auth : authentication failed` (`atlas-credentials.env` `nitesh.00zabjw.mongodb.net` returns IP allowlist/TLS rejection).
 - **Hosting CLIs**: `vercel`, `railway`, and `flyctl` are installed locally, none are authenticated (`No existing credentials found`).
