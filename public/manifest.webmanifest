@@ -1,0 +1,18 @@
+{
+  "name": "SHIV — Personal AI Study & Productivity OS",
+  "short_name": "SHIV",
+  "description": "Personal AI Study Manager for 4CSE4, DSA in Java, LeetCode, CodeChef, Python & FastAPI.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#4f46e5",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

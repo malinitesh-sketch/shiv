@@ -1,0 +1,36 @@
+# SHIV — Master Project Context
+
+## Overview
+**SHIV** is a personal AI Study Manager and Productivity Operating System built for an engineering student (Division **4CSE4**, Parul Institute of Engineering & Technology, AY 2026-27) to manage college academics, DAA & DSA in Java, LeetCode (500+ target), CodeChef, Python & FastAPI, Advanced Java, daily missions, AI Drop Zone ingestion, Bus Mode, Exam Mode, Sunday Deep Work, Focus Mode, Creative Lab, and Tech Radar.
+
+## Daily Routine & Constraints
+- **Wake-up Time**: 4:30 AM (protect healthy sleep; never schedule overnight cramming)
+- **Morning Bus**: 5:35 AM – 6:45 AM (Bus Mode optional lightweight revision)
+- **College Timing**: 7:30 AM – 2:10 PM (Division 4CSE4)
+- **Return Bus**: 2:25 PM – ~4:00 PM (Bus Mode optional revision)
+- **Core Preference**: 2–3 meaningful, deep tasks per day rather than hourly context-switching.
+- **Sunday**: Reserved for Deep Work (DSA, CodeChef, weekly review, Python/personal projects, Tech Radar) with breaks.
+
+## 4CSE4 Subjects & Timetable (Verified from 4CSE4 Timetable & Sem 4 Booklet)
+1. **DBMS** — Database Management System (Rina Kumari / RK)
+2. **CN** — Computer Network (Aparajita Biswal / AB)
+3. **DAA** — Design and Analysis of Algorithms (Arpit Parekh / AP, Lab: Arnab Mandal / AM)
+4. **PPFD** — Programming in Python with Full Stack Development (Mahesh P / MP)
+5. **QR** — Quantitative and Reasoning (Dr. Tulsi Sagar Sheth / TSS)
+6. **PSNM** — Probability, Statistics and Numerical Methods (Niti Shah / NS)
+7. **PSS** — Professional Soft Skills (Dr. Radhika Bali / RB)
+8. **YPP** — Yoga and Positive Psychology for Managing Career and Life (Arunesh Pratap Singh / APS)
+- **Tuesday Timetable**: Dedicated `CODECHEF` blocks at 07:30–08:25, 09:30–10:25, and 12:20–13:15.
+- **Academic Calendar (AY 2026-27)**: Weekly Exams Jan 02–30, 2027; Mid Term Exams Feb 01–06, 2027; Term Work Mar 02–09, 2027; End Sem Practical Mar 22, 2027+; End Sem Theory Apr 05, 2027+.
+
+## Three-Layer Hybrid AI Architecture (Phase 13)
+1. **Layer 1 — Offline Rule Engine (`layer1RuleEngine.ts`)**: Pure TypeScript EN / Gujarati Unicode / Roman Gujarati / Hinglish intent parser + IndexedDB offline queue (`shiv_offline_db`) and sync engine.
+2. **Layer 2 — Local Ollama AI (`ollama.ts`)**: Private local/LAN Ollama client (`OLLAMA_BASE_URL`, `OLLAMA_MODEL=qwen2.5:7b`) with tool calling, structured JSON, and Zod validation.
+3. **Layer 3 — Optional Gemini Cloud AI (`gemini.ts`)**: Server-side multimodal Gemini integration (`gemini-3-flash-preview`) for screenshot/image/PDF Drop Zone extraction and deep analysis fallback, with automatic key rotation across configured keys.
+
+## Resilient `DATABASE_OPTIONAL` Startup Mode (Phase 14)
+- `DATABASE_OPTIONAL=true` (default in `.env.local` / `.env.example`) allows SHIV to launch and operate cleanly at `http://localhost:3000` even when MongoDB Atlas is completely unreachable.
+- `tryConnectDB()` uses fast 3.5s timeouts + a 15s failure cooldown so offline startup never hangs.
+- Authenticated local/offline sessions use HMAC-SHA256 signed `HttpOnly` cookies (`shiv_local_session`) without disabling security or exposing credentials.
+- IndexedDB (`shiv_offline_db` v2: `local_tasks`, `sync_queue`, `kv_cache`) supports offline task creation, completion, editing, deletion, dashboard snapshot caching, and queued background sync via `/api/sync`.
+- UI surfaces real-time database status badges: `DATABASE CONNECTED`, `OFFLINE MODE`, and `SYNC PENDING`.
