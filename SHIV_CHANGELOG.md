@@ -2,12 +2,13 @@
 
 ## [Unreleased] - 2026-12-09 (Production Deployment Diagnostics)
 ### Verified
-- Confirmed the existing Vercel production project `shivai` has no production environment variables; `/api/health` reports `MONGODB_URI` missing and MongoDB disconnected.
+- Confirmed Vercel lists production variables `MONGODB_URI` and `MONGODB_DB_NAME`, but the URI value is empty after unquoting and `SHIV_MASTER_PAIRING_SECRET` is absent. `/api/health` reports MongoDB disconnected and `MONGODB_URI` missing.
 - Confirmed current database-dependent API responses are HTTP 503 and unauthenticated session state requires initial setup.
 - Confirmed bootstrap pairing returns HTTP 403 without the master secret while MongoDB is offline, as required by the existing production security rules.
 - Searched the last 24 hours of Vercel logs: no HTTP 500 or error-level entries were returned. The reported historical dashboard 500 was not reproduced; its cause is not confirmed.
+- Updated MongoDB configuration to use only injected process environment variables, reject blank/malformed schemes, and return sanitized connection diagnostics. Added regression assertions for blank configuration and credential redaction.
 ### Blocked
-- Production Atlas authentication/CRUD, device pairing, authenticated API checks, and Android production URL/APK build remain blocked until valid Atlas credentials and `SHIV_MASTER_PAIRING_SECRET` are configured securely in Vercel. No database or collection was modified.
+- Production Atlas authentication/CRUD, device pairing, authenticated API checks, and Android production URL/APK build remain blocked until valid non-empty Atlas credentials and `SHIV_MASTER_PAIRING_SECRET` are configured securely in Vercel. This checkout also lacks Capacitor/Android project files. No database or collection was modified.
 
 ## [0.3.0] - 2026-12-09 (`DATABASE_OPTIONAL` Startup & Offline Task CRUD)
 ### Added

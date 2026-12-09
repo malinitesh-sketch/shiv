@@ -297,18 +297,58 @@ describe("SHIV Drop Zone & Security Foundation", () => {
 describe("SHIV DATABASE_OPTIONAL Startup & Full Offline Task CRUD", () => {
   it("never crashes when MongoDB is unreachable and returns OFFLINE MODE", async () => {
     const origUri = process.env.MONGODB_URI;
-    process.env.MONGODB_URI = "mongodb://127.0.0.1:59998/shiv_unreachable";
+    process.env.MONGODB_URI =
+      "mongodb://probe:temporary-test-password@127.0.0.1:59998/shiv_unreachable";
     resetDBFailureCooldown();
 
-    const probe = await tryConnectDB(true);
-    expect(probe.connected).toBe(false);
-    expect(probe.optionalMode).toBe(true);
-    expect(probe.statusLabel).toBe("OFFLINE MODE");
-
-    if (origUri !== undefined) process.env.MONGODB_URI = origUri;
-    else delete process.env.MONGODB_URI;
-    resetDBFailureCooldown();
+    try {
+      const probe = await tryConnectDB(true);
+      expect(probe.connected).toBe(false);
+      expect(probe.optionalMode).toBe(true);
+      expect(probe.statusLabel).toBe("OFFLINE MODE");
+      expect(probe.error).toContain("MongoDB connection or network failed");
+      expect(probe.error).not.toContain("temporary-test-password");
+      expect(probe.error).not.toContain("mongodb://");
+    } finally {
+      if (origUri !== undefined) process.env.MONGODB_URI = origUri;
+      else delete process.env.MONGODB_URI;
+      resetDBFailureCooldown();
+    }
   }, 15_000);
+
+  it("treats a blank MongoDB URI as missing server configuration", async () => {
+    const origUri = process.env.MONGODB_URI;
+    process.env.MONGODB_URI = "   ";
+    resetDBFailureCooldown();
+
+    try {
+      const probe = await tryConnectDB(true);
+      expect(probe.connected).toBe(false);
+      expect(probe.error).toBe("MONGODB_URI is not configured in server environment.");
+    } finally {
+      if (origUri !== undefined) process.env.MONGODB_URI = origUri;
+      else delete process.env.MONGODB_URI;
+      resetDBFailureCooldown();
+    }
+  });
+
+  it("rejects a MongoDB URI with an unsupported scheme", async () => {
+    const origUri = process.env.MONGODB_URI;
+    process.env.MONGODB_URI = "https://not-a-mongodb-uri";
+    resetDBFailureCooldown();
+
+    try {
+      const probe = await tryConnectDB(true);
+      expect(probe.connected).toBe(false);
+      expect(probe.error).toBe(
+        "MONGODB_URI must use the mongodb:// or mongodb+srv:// scheme.",
+      );
+    } finally {
+      if (origUri !== undefined) process.env.MONGODB_URI = origUri;
+      else delete process.env.MONGODB_URI;
+      resetDBFailureCooldown();
+    }
+  });
 
   it("provides full 4CSE4 academic dashboard fallback without MongoDB", () => {
     const fallback = buildOfflineDashboardFallback();
