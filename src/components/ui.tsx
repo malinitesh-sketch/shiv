@@ -13,7 +13,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-2xl border bg-[var(--surface)] p-4 shadow-sm transition-colors",
+        "min-w-0 rounded-2xl border bg-[var(--surface)] p-3.5 sm:p-4 shadow-sm transition-colors",
         className
       )}
     >
@@ -62,15 +62,15 @@ export function Button({
   size?: "sm" | "md";
 }) {
   const v: Record<string, string> = {
-    primary: "bg-[var(--accent)] text-white hover:opacity-90",
+    primary: "bg-[var(--accent)] text-white hover:opacity-90 active:scale-[0.98]",
     secondary:
-      "border bg-[var(--surface-elevated)] text-[var(--text-primary)] hover:opacity-90",
-    ghost: "text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]",
-    danger: "bg-rose-600 text-white hover:bg-rose-700",
+      "border bg-[var(--surface-elevated)] text-[var(--text-primary)] hover:opacity-90 active:scale-[0.98]",
+    ghost: "text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] active:scale-[0.98]",
+    danger: "bg-rose-600 text-white hover:bg-rose-700 active:scale-[0.98]",
   };
   const s: Record<string, string> = {
-    sm: "px-2.5 py-1.5 text-xs",
-    md: "px-4 py-2 text-sm",
+    sm: "min-h-[38px] sm:min-h-[32px] px-3 py-1.5 text-xs",
+    md: "min-h-[42px] sm:min-h-[38px] px-4 py-2 text-sm",
   };
   return (
     <button
@@ -97,7 +97,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed p-8 text-center">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed p-6 sm:p-8 text-center">
       <p className="text-sm font-semibold text-[var(--text-primary)]">{title}</p>
       <p className="mt-1 max-w-sm text-xs text-[var(--text-muted)]">{description}</p>
       {action && <div className="mt-4">{action}</div>}
@@ -113,6 +113,35 @@ export function ProgressBar({ value, className }: { value: number; className?: s
         className="h-full rounded-full bg-[var(--accent)] transition-all duration-300"
         style={{ width: `${clamped}%` }}
       />
+    </div>
+  );
+}
+
+export function SkeletonBlock({ className }: { className?: string }) {
+  return <div className={cn("animate-pulse rounded-xl bg-[var(--surface-elevated)]", className)} />;
+}
+
+export function DashboardSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-2">
+          <SkeletonBlock className="h-4 w-48" />
+          <SkeletonBlock className="h-7 w-64" />
+        </div>
+        <SkeletonBlock className="h-9 w-44" />
+      </div>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <SkeletonBlock className="h-32 w-full rounded-2xl" />
+        <SkeletonBlock className="h-32 w-full rounded-2xl" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <SkeletonBlock className="h-28 w-full rounded-2xl" />
+        <SkeletonBlock className="h-28 w-full rounded-2xl" />
+        <SkeletonBlock className="h-28 w-full rounded-2xl" />
+        <SkeletonBlock className="h-28 w-full rounded-2xl" />
+        <SkeletonBlock className="col-span-2 h-28 w-full rounded-2xl lg:col-span-1" />
+      </div>
     </div>
   );
 }

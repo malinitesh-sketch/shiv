@@ -38,10 +38,21 @@ body {
   color: var(--text-primary);
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  max-width: 100vw;
+  overscroll-behavior-y: contain;
 }
 
 * {
   border-color: var(--border);
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
 }
 
 /* Custom sleek scrollbars */
@@ -59,8 +70,23 @@ body {
   border-radius: 999px;
 }
 
+@keyframes shivFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.shiv-fade-up {
+  animation: shivFadeUp 0.18s ease-out both;
+}
+
 @media (max-width: 768px) {
   .safe-bottom {
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4.5rem);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.25rem);
   }
 }

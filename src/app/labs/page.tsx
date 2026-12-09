@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { BarChart3, Compass, FolderGit2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Button, Card } from "@/components/ui";
+import { getClientCache, setClientCache } from "@/lib/client/dataCache";
 
 interface ProjectDoc {
   _id: string;
@@ -35,12 +36,18 @@ interface ReportDoc {
 
 export default function LabsPage() {
   const [tab, setTab] = useState<"creative" | "radar" | "analytics">("creative");
-  const [projects, setProjects] = useState<ProjectDoc[]>([]);
-  const [radar, setRadar] = useState<RadarDoc[]>([]);
-  const [reports, setReports] = useState<ReportDoc[]>([]);
+  const [projects, setProjects] = useState<ProjectDoc[]>(
+    () => getClientCache<ProjectDoc[]>("labs_projects") || []
+  );
+  const [radar, setRadar] = useState<RadarDoc[]>(
+    () => getClientCache<RadarDoc[]>("labs_radar") || []
+  );
+  const [reports, setReports] = useState<ReportDoc[]>(
+    () => getClientCache<ReportDoc[]>("labs_reports") || []
+  );
   const [dailySeries, setDailySeries] = useState<
     Array<{ date: string; completed: number; pending: number; focusMinutes: number }>
-  >([]);
+  >(() => getClientCache("labs_series") || []);
 
   // Project form
   const [pTitle, setPTitle] = useState("");
@@ -60,12 +67,22 @@ export default function LabsPage() {
       fetch("/api/tech-radar"),
       fetch("/api/reports"),
     ]);
-    if (pRes.ok) setProjects(((await pRes.json()) as { projects: ProjectDoc[] }).projects || []);
-    if (rRes.ok) setRadar(((await rRes.json()) as { items: RadarDoc[] }).items || []);
+    if (pRes.ok) {
+      const val = ((await pRes.json()) as { projects: ProjectDoc[] }).projects || [];
+      setProjects(val);
+      setClientCache("labs_projects", val);
+    }
+    if (rRes.ok) {
+      const val = ((await rRes.json()) as { items: RadarDoc[] }).items || [];
+      setRadar(val);
+      setClientCache("labs_radar", val);
+    }
     if (repRes.ok) {
       const rj = (await repRes.json()) as { reports: ReportDoc[]; dailySeries: typeof dailySeries };
       setReports(rj.reports || []);
       setDailySeries(rj.dailySeries || []);
+      setClientCache("labs_reports", rj.reports || []);
+      setClientCache("labs_series", rj.dailySeries || []);
     }
   }, []);
 
@@ -307,23 +324,25 @@ export default function LabsPage() {
                   <Sparkles className="h-3.5 w-3.5" /> Generate Weekly Report
                 </Button>
               </div>
-              <div className="grid grid-cols-7 gap-2 items-end h-36 pt-4">
-                {dailySeries.map((d) => {
-                  const barHeight = Math.min(100, Math.max(8, d.completed * 25 + d.focusMinutes / 3));
-                  return (
-                    <div key={d.date} className="flex flex-col items-center gap-1 h-full justify-end">
-                      <span className="text-[10px] text-[var(--text-muted)]">{d.focusMinutes}m</span>
-                      <div
-                        className="w-full max-w-[36px] rounded-t-lg bg-[var(--accent)]"
-                        style={{ height: `${barHeight}%` }}
-                        title={`${d.date}: ${d.completed} completed, ${d.focusMinutes}m focus`}
-                      />
-                      <span className="text-[10px] font-mono text-[var(--text-muted)]">
-                        {d.date.slice(5)}
-                      </span>
-                    </div>
-                  );
-                })}
+              <div className="overflow-x-auto">
+                <div className="grid min-w-[290px] grid-cols-7 gap-2 items-end h-36 pt-4">
+                  {dailySeries.map((d) => {
+                    const barHeight = Math.min(100, Math.max(8, d.completed * 25 + d.focusMinutes / 3));
+                    return (
+                      <div key={d.date} className="flex flex-col items-center gap-1 h-full justify-end">
+                        <span className="text-[10px] text-[var(--text-muted)]">{d.focusMinutes}m</span>
+                        <div
+                          className="w-full max-w-[36px] rounded-t-lg bg-[var(--accent)]"
+                          style={{ height: `${barHeight}%` }}
+                          title={`${d.date}: ${d.completed} completed, ${d.focusMinutes}m focus`}
+                        />
+                        <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                          {d.date.slice(5)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </Card>
 

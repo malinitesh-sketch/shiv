@@ -146,7 +146,7 @@ export const DEFAULT_TIMETABLE = [
 
 export const DEFAULT_USER_SETTINGS = {
   key: "owner",
-  ownerName: "Shiv",
+  ownerName: "Nitesh",
   division: "4CSE4",
   wakeTime: "04:30",
   sleepTime: "22:00",

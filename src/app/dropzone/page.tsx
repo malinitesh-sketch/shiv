@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Check, FileText, Trash2, UploadCloud } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Button, Card } from "@/components/ui";
+import { getClientCache, setClientCache } from "@/lib/client/dataCache";
 
 interface DropItem {
   _id: string;
@@ -33,7 +34,7 @@ const CLASSIFICATIONS = [
 ];
 
 export default function DropZonePage() {
-  const [items, setItems] = useState<DropItem[]>([]);
+  const [items, setItems] = useState<DropItem[]>(() => getClientCache<DropItem[]>("dropzone_items") || []);
   const [text, setText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [autoApply, setAutoApply] = useState(true);
@@ -44,10 +45,16 @@ export default function DropZonePage() {
   >({});
 
   const loadItems = useCallback(async () => {
-    const res = await fetch("/api/dropzone", { cache: "no-store" });
-    if (res.ok) {
-      const json = (await res.json()) as { items: DropItem[] };
-      setItems(json.items || []);
+    try {
+      const res = await fetch("/api/dropzone", { cache: "no-store" });
+      if (res.ok) {
+        const json = (await res.json()) as { items: DropItem[] };
+        const list = json.items || [];
+        setItems(list);
+        setClientCache("dropzone_items", list);
+      }
+    } catch {
+      // keep cached view
     }
   }, []);
 

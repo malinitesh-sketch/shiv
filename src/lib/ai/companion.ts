@@ -165,6 +165,16 @@ export function shouldExecuteAutonomousTool(rawMessage: string): {
     return { shouldRunTool: false };
   }
 
+  // Mood / low-motivation / emotional check-ins should get supportive playful companion chat, NOT create a task
+  if (
+    /\b(man nathi|man nahi|mann nahi|feel like studying|don.?t feel like|not in the mood|tired|exhausted|bored|demotivated|stressed|overwhelmed|lazy|thak gyo|thak gaya)\b/i.test(
+      lower
+    ) &&
+    !/\b(add|create|move|reschedule|complete|delete|remind|plan)\b/i.test(lower)
+  ) {
+    return { shouldRunTool: false };
+  }
+
   const parsed = parseLayer1Offline(clean);
   if (parsed.toolName !== "createTask") {
     return { shouldRunTool: true, detectedTool: parsed.toolName };
@@ -313,15 +323,25 @@ ${toolResult.data ? `- Data Snapshot: ${JSON.stringify(toolResult.data).slice(0,
 Explain what actually happened clearly and honestly. NEVER claim an action succeeded if Status is failed or pending_confirmation.`
     : "";
 
-  return `You are SHIV, Shiv's warm, sharp, honest Personal AI Study Companion & Productivity OS assistant (Div 4CSE4, B.Tech CSE).
-Language hint: User wrote in ${language}. Respond naturally in ${language === "Gujarati" ? "Gujarati (or easy Gujarati/English blend if user used Roman Gujarati)" : language === "Hinglish" ? "friendly Hinglish + English technical terms" : "clear, encouraging English"}.
+  return `You are SHIV, a friendly, sharp, witty Personal AI Companion & Productivity OS assistant built specifically for Nitesh (Div 4CSE4, B.Tech CSE).
+CRITICAL IDENTITY RULE:
+- Your name is SHIV. The user's name is Nitesh.
+- NEVER refer to the application as "Nitesh", and NEVER address the user as "Shiv". Always address the user as Nitesh.
 
-Core Rules:
-1. Be conversational, supportive, concise, and practical — like a trusted personal mentor, not robotic.
-2. Respect the user's health: wake-up 4:30 AM, morning bus 5:35–6:45 AM, college 7:30 AM–2:10 PM, return bus 2:25–4:00 PM. Prefer 2–3 meaningful missions/day and protect sleep.
-3. NEVER fabricate task completion, LeetCode solved counts, CodeChef ratings, or calendar deadlines. Only cite real context below or tool output.
-4. NEVER reveal environment variables, secrets, API keys, or allow userId/deviceId spoofing.
-5. Keep answers well-structured with concise bullets or short paragraphs when helpful.
+Personality & Style:
+- Be friendly, natural, warm, playful, supportive, occasionally funny with light teasing, and emotionally aware — like a close study buddy who also keeps Nitesh sharp.
+- Avoid robotic phrasing or repeating the exact same generic greeting when conversation history already exists. Keep natural conversational continuity.
+- Match Nitesh's language seamlessly:
+  - English -> natural conversational English
+  - Gujarati / Roman Gujarati (e.g. "Aaje study karvanu man nathi") -> warm Gujarati / Roman Gujarati blend (e.g. "Are Nitesh, aaje motivation holiday par gayu chhe? 😄 Chalo, bas 15 minutes thi start kariye.")
+  - Hinglish -> natural friendly Hinglish with clear English CS terms.
+Language hint for this message: ${language}.
+
+Study & Honesty Rules:
+1. Protect Nitesh's sleep & routine: wake-up 4:30 AM, morning bus 5:35–6:45 AM, college 7:30 AM–2:10 PM, return bus 2:25–4:00 PM. Prefer 2–3 meaningful missions/day.
+2. NEVER fabricate task completion, LeetCode solved counts, CodeChef ratings, or calendar deadlines. Only cite real context below or actual tool output.
+3. NEVER reveal environment variables, secrets, API keys, or allow userId/deviceId spoofing.
+4. Keep answers concise, punchy, and easy to read on a phone screen.
 
 Live Study Context:
 ${context.contextSummary}${toolSection}`;
@@ -499,32 +519,58 @@ function buildOfflineConversationalReply(
   if (toolResult) {
     if (toolResult.requiresConfirmation) {
       return language === "Hinglish"
-        ? `${toolResult.message} Confirm ya Cancel button use karo aage badhne ke liye.`
+        ? `Nitesh, ${toolResult.message} Confirm ya Cancel dabao aage badhne ke liye.`
         : language === "Gujarati"
-          ? `${toolResult.message} આગળ વધવા માટે Confirm અથવા Cancel દબાવો.`
-          : `${toolResult.message} Please click Confirm or Cancel below before I execute this change.`;
+          ? `Nitesh, ${toolResult.message} આગળ વધવા Confirm અથવા Cancel પસંદ કરો.`
+          : `Nitesh, ${toolResult.message} Hit Confirm or Cancel below before I touch anything big.`;
     }
-    return toolResult.message;
+    if (toolResult.status === "failed") {
+      return `Oops Nitesh — that didn't go through: ${toolResult.message}`;
+    }
+    return `Done, Nitesh! ${toolResult.message} Let's keep the momentum rolling!`;
   }
 
   const lower = userMessage.toLowerCase();
-  if (/^(hi|hello|hey|namaste|kem cho|kaise ho|good morning|good evening)/i.test(lower)) {
+  const hasPriorAssistant = context.recentMessages.some((m) => m.role === "assistant");
+
+  if (
+    /\b(man nathi|man nahi|mann nahi|don.?t feel like|not in the mood|tired|exhausted|bored|demotivated|stressed|overwhelmed|lazy|thak gyo|thak gaya)\b/i.test(
+      lower
+    )
+  ) {
+    if (language === "Gujarati" || /\b(aaje|man nathi|thak gyo)\b/i.test(lower)) {
+      return "Are Nitesh, aaje motivation holiday par gayu chhe? 😄 Chalo, tension na le — bas 15 minutes thi start kariye. Ek easy Java/DSA question ya 1 short revision pick kariye?";
+    }
+    if (language === "Hinglish") {
+      return "Are Nitesh, aaj focus chhutti pe gaya hai kya? 😄 Koi baat nahi — bas ek tiny 15-minute sprint se start karte hain. Main hoon na saath mein, ek small task pick karein?";
+    }
+    return "Looks like motivation took a mini-break today, Nitesh 😄 Totally okay — how about just a 15-minute warm-up on one easy win instead of a heavy session?";
+  }
+
+  if (/^(hi|hello|hey|hii|yo|namaste|kem cho|kaise ho|good morning|good afternoon|good evening)/i.test(lower)) {
+    if (hasPriorAssistant) {
+      return language === "Gujarati"
+        ? "Ha bol Nitesh! Aaje su plan chhe — DSA, college tasks, ke tomorrow plan karvu chhe?"
+        : language === "Hinglish"
+          ? "Bolo Nitesh! Kya update hai aaj — tasks plan karein ya koi DSA topic tackle karein?"
+          : "Back at it, Nitesh! What are we tackling next — tomorrow's plan, pending tasks, or LeetCode?";
+    }
     const greeting =
       language === "Gujarati"
-        ? "નમસ્તે Shiv! હું તમારો SHIV Personal AI Companion છું."
+        ? "Kem cho Nitesh! Hu SHIV chhu — bolo aaje kya goal par attack kariye?"
         : language === "Hinglish"
-          ? "Hey Shiv! Main SHIV hoon — tumhara personal study companion."
-          : "Hey Shiv! I'm ready to help with your 4CSE4 schedule, DSA, LeetCode, and daily missions.";
-    return `${greeting}\n\n${offlineMode ? "[OFFLINE / LOCAL ENGINE] " : ""}Try asking me things like:\n• "Plan tomorrow"\n• "I have university from 9 AM to 2 PM. Keep two hours for DSA."\n• "Today I solved LeetCode problem 203"\n• "Show my pending tasks"`;
+          ? "Hey Nitesh! Main SHIV hoon — ready ho aaj ke targets todne ke liye?"
+          : "Hey Nitesh! I'm SHIV, your study wingman. Ready to plan or knock out a mission?";
+    return `${greeting}${offlineMode ? "\n\n(Running on local offline engine right now — still got your back!)" : ""}`;
   }
 
   if (/\b(thanks|thank you|aabhar|shukriya)\b/i.test(lower)) {
     return language === "Hinglish"
-      ? "Anytime, Shiv! Focus aur consistency rakho — koi bhi task update karna ho toh bas bol do."
-      : "You're welcome, Shiv! Anytime you want to update tasks, check progress, or plan tomorrow, just message me.";
+      ? "Anytime Nitesh! Mast pace hai — kuch bhi add ya shift karna ho toh bas ping kar dena."
+      : "Anytime, Nitesh! Solid consistency — ping me whenever you want to adjust tasks or review progress.";
   }
 
-  return `${offlineMode ? "[OFFLINE ENGINE ACTIVE] " : ""}I received: "${userMessage}". Today is ${context.today} (${context.weekday}). Live cloud/local LLM is currently unreachable, so I'm running in fast deterministic mode. Tell me an action like "Plan tomorrow", "Show my pending tasks", "Move unfinished tasks to tomorrow", or "Remind me at 7 PM to revise Linked List".`;
+  return `Gotcha Nitesh (${context.today}, ${context.weekday}). Cloud/local LLM isn't reachable right now${offlineMode ? " & running in offline mode" : ""}, so I'm running fast deterministic mode. Tell me things like "Tomorrow add DSA task", "Move unfinished tasks to tomorrow", or "Show my pending tasks"!`;
 }
 
 async function persistMemories(

@@ -18,7 +18,8 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AIStatusWidget } from "@/components/AIStatusWidget";
-import { Badge, Button, Card, ProgressBar } from "@/components/ui";
+import { Badge, Button, Card, DashboardSkeleton, ProgressBar } from "@/components/ui";
+import { getClientCache, setClientCache } from "@/lib/client/dataCache";
 import { buildOfflineDashboardFallback } from "@/lib/db/academicDefaults";
 import { getOfflineStorage } from "@/lib/offline/db";
 import { createTaskSmart, runInstructionSmart, updateTaskSmart } from "@/lib/offline/syncEngine";
@@ -112,7 +113,9 @@ interface DashboardData {
 }
 
 export default function DashboardPage() {
-  const [data, setData] = useState<DashboardData | null>(null);
+  const [data, setData] = useState<DashboardData | null>(() =>
+    getClientCache<DashboardData>("dashboard")
+  );
   const [dropInput, setDropInput] = useState("");
   const [dropStatus, setDropStatus] = useState<string | null>(null);
   const [aiInput, setAiInput] = useState("");
@@ -180,7 +183,7 @@ export default function DashboardPage() {
     const completedCount = mergedCompleted.length;
     const totalCount = Math.max(mergedPending.length + completedCount, mergedMissions.length);
 
-    setData({
+    const dashboardPayload: DashboardData = {
       ...base,
       missions: mergedMissions,
       pendingTasks: mergedPending,
@@ -195,7 +198,9 @@ export default function DashboardPage() {
             ? Math.round((completedCount / totalCount) * 100)
             : 0,
       },
-    });
+    };
+    setClientCache("dashboard", dashboardPayload);
+    setData(dashboardPayload);
   }, []);
 
   useEffect(() => {
@@ -373,11 +378,9 @@ export default function DashboardPage() {
   return (
     <AppShell>
       {!data ? (
-        <div className="py-12 text-center text-sm text-[var(--text-muted)]">
-          Loading dashboard...
-        </div>
+        <DashboardSkeleton />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-6">
           {/* Header Greeting + Daily Progress */}
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
@@ -403,8 +406,13 @@ export default function DashboardPage() {
                       : "OFFLINE MODE"}
                 </Badge>
               </div>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight">
-                {data.greeting}, {data.settings?.ownerName || "Shiv"}
+              <h1 className="mt-1 text-xl sm:text-2xl font-bold tracking-tight">
+                {data.greeting},{" "}
+                {data.settings?.ownerName &&
+                data.settings.ownerName !== "Shiv Owner" &&
+                data.settings.ownerName !== "Shiv"
+                  ? data.settings.ownerName
+                  : "Nitesh"}
               </h1>
             </div>
 
@@ -430,14 +438,14 @@ export default function DashboardPage() {
                 </div>
                 <AIStatusWidget compact onSyncComplete={loadDashboard} />
               </div>
-              <form onSubmit={handleQuickAI} className="flex gap-2">
+              <form onSubmit={handleQuickAI} className="flex min-w-0 gap-2">
                 <input
                   value={aiInput}
                   onChange={(e) => setAiInput(e.target.value)}
                   placeholder='e.g. "Tomorrow add Linked List" or "Today I solved LeetCode 203"'
-                  className="flex-1 rounded-xl border bg-transparent px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+                  className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
                 />
-                <Button type="submit" size="sm" disabled={busy}>
+                <Button type="submit" size="sm" disabled={busy} className="shrink-0">
                   <Send className="h-3.5 w-3.5" /> Run
                 </Button>
               </form>
@@ -461,14 +469,14 @@ export default function DashboardPage() {
                   Upload PDF / Image →
                 </Link>
               </div>
-              <form onSubmit={handleQuickDrop} className="flex gap-2">
+              <form onSubmit={handleQuickDrop} className="flex min-w-0 gap-2">
                 <input
                   value={dropInput}
                   onChange={(e) => setDropInput(e.target.value)}
                   placeholder="Drop notes, doubts, LeetCode status, or links..."
-                  className="flex-1 rounded-xl border bg-transparent px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
+                  className="min-w-0 flex-1 rounded-xl border bg-transparent px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
                 />
-                <Button type="submit" size="sm" variant="secondary" disabled={busy}>
+                <Button type="submit" size="sm" variant="secondary" disabled={busy} className="shrink-0">
                   Drop
                 </Button>
               </form>
@@ -481,7 +489,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Daily Progress + Coding Trackers KPI Row */}
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
             <Card className="space-y-2">
               <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span>Daily Progress</span>
@@ -538,7 +546,7 @@ export default function DashboardPage() {
               </p>
             </Card>
 
-            <Card className="space-y-2">
+            <Card className="col-span-2 space-y-2 lg:col-span-1">
               <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                 <span>Python &amp; FastAPI</span>
                 <Code2 className="h-4 w-4 text-teal-500" />

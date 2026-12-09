@@ -92,7 +92,7 @@ export interface IUserSettings extends Document {
 const UserSettingsSchema = new Schema<IUserSettings>(
   {
     key: { type: String, required: true, unique: true, default: "owner" },
-    ownerName: { type: String, default: "Shiv Owner" },
+    ownerName: { type: String, default: "Nitesh" },
     division: { type: String, default: "4CSE4" },
     wakeTime: { type: String, default: "04:30" },
     sleepTime: { type: String, default: "22:00" },

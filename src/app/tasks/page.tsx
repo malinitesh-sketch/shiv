@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Check, CheckCircle2, Pencil, Plus, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Button, Card, EmptyState } from "@/components/ui";
+import { getClientCache, setClientCache } from "@/lib/client/dataCache";
 import { getOfflineStorage, type LocalTaskRecord } from "@/lib/offline/db";
 import {
   createTaskSmart,
@@ -33,7 +34,7 @@ interface TaskDoc {
 }
 
 export default function TasksPage() {
-  const [tasks, setTasks] = useState<TaskDoc[]>([]);
+  const [tasks, setTasks] = useState<TaskDoc[]>(() => getClientCache<TaskDoc[]>("tasks_all") || []);
   const [dbStatus, setDbStatus] = useState<"DATABASE CONNECTED" | "OFFLINE MODE">("OFFLINE MODE");
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -118,6 +119,9 @@ export default function TasksPage() {
     }
 
     setTasks(combined);
+    if (filterScope === "all" && filterStatus === "all") {
+      setClientCache("tasks_all", combined);
+    }
   }, [filterScope, filterStatus]);
 
   useEffect(() => {

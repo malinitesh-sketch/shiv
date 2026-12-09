@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Bus, Check, Download, Pause, Play, RotateCcw, Sun, Timer } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Button, Card } from "@/components/ui";
+import { getClientCache, setClientCache } from "@/lib/client/dataCache";
 
 interface CommuteCard {
   _id: string;
@@ -19,7 +20,9 @@ interface CommuteCard {
 
 export default function ModesPage() {
   const [tab, setTab] = useState<"bus" | "focus" | "sunday">("bus");
-  const [cards, setCards] = useState<CommuteCard[]>([]);
+  const [cards, setCards] = useState<CommuteCard[]>(
+    () => getClientCache<CommuteCard[]>("modes_cards") || []
+  );
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
   const [quizChoice, setQuizChoice] = useState<Record<string, number>>({});
   const [offlineCached, setOfflineCached] = useState(false);
@@ -44,8 +47,10 @@ export default function ModesPage() {
       const [cRes, sRes] = await Promise.all([fetch("/api/commute"), fetch("/api/sessions")]);
       if (cRes.ok) {
         const cj = (await cRes.json()) as { cards: CommuteCard[] };
-        setCards(cj.cards || []);
-        localStorage.setItem("shiv_offline_commute_cards", JSON.stringify(cj.cards || []));
+        const list = cj.cards || [];
+        setCards(list);
+        setClientCache("modes_cards", list);
+        localStorage.setItem("shiv_offline_commute_cards", JSON.stringify(list));
         setOfflineCached(true);
       }
       if (sRes.ok) {

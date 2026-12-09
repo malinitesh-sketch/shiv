@@ -5,6 +5,7 @@ import { BellRing, QrCode, Save, ShieldOff, Smartphone } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AIStatusWidget } from "@/components/AIStatusWidget";
 import { Badge, Button, Card } from "@/components/ui";
+import { getClientCache, setClientCache } from "@/lib/client/dataCache";
 
 interface SettingsDoc {
   ownerName: string;
@@ -52,8 +53,12 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
 }
 
 export default function SettingsPage() {
-  const [settings, setSettings] = useState<SettingsDoc | null>(null);
-  const [devices, setDevices] = useState<DeviceDoc[]>([]);
+  const [settings, setSettings] = useState<SettingsDoc | null>(
+    () => getClientCache<SettingsDoc>("settings_doc")
+  );
+  const [devices, setDevices] = useState<DeviceDoc[]>(
+    () => getClientCache<DeviceDoc[]>("settings_devices") || []
+  );
   const [currentDeviceId, setCurrentDeviceId] = useState("");
   const [pairHint, setPairHint] = useState("Oppo F29");
   const [pairingInfo, setPairingInfo] = useState<{
@@ -67,12 +72,18 @@ export default function SettingsPage() {
     const [sRes, dRes] = await Promise.all([fetch("/api/settings"), fetch("/api/devices")]);
     if (sRes.ok) {
       const sj = (await sRes.json()) as { settings: SettingsDoc };
-      setSettings(sj.settings);
+      const normalized =
+        sj.settings && (sj.settings.ownerName === "Shiv Owner" || sj.settings.ownerName === "Shiv")
+          ? { ...sj.settings, ownerName: "Nitesh" }
+          : sj.settings;
+      setSettings(normalized);
+      if (normalized) setClientCache("settings_doc", normalized);
     }
     if (dRes.ok) {
       const dj = (await dRes.json()) as { currentDeviceId: string; devices: DeviceDoc[] };
       setCurrentDeviceId(dj.currentDeviceId);
       setDevices(dj.devices || []);
+      setClientCache("settings_devices", dj.devices || []);
     }
   }, []);
 

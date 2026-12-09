@@ -533,18 +533,32 @@ describe("SHIV Personal AI Companion — Chat, Autonomous Tools, Memory & Securi
     const injDone = injEvents.find((e) => e.type === "done");
     expect(injDone && injDone.type === "done" ? injDone.fullText : "").toContain("can't reveal");
 
-    // 2. Greeting produces conversational reply without invoking task tool
+    // 2. Greeting addresses Nitesh cleanly without invoking task tool
     const greetEvents = [];
     for await (const ev of streamCompanionReply({
-      message: "Hey Shiv!",
+      message: "Hey SHIV!",
       preference: "offline",
     })) {
       greetEvents.push(ev);
     }
+    const greetDone = greetEvents.find((e) => e.type === "done");
     expect(greetEvents.some((e) => e.type === "tool")).toBe(false);
-    expect(greetEvents.some((e) => e.type === "done")).toBe(true);
+    expect(greetDone && greetDone.type === "done" ? greetDone.fullText : "").toContain("Nitesh");
 
-    // 3. Gujarati command invokes tool cleanly in offline mode and labels SYNC PENDING
+    // 3. Playful mood/low-motivation check-in responds empathetically in Gujarati without creating a dummy task
+    const moodEvents = [];
+    for await (const ev of streamCompanionReply({
+      message: "Aaje study karvanu man nathi.",
+      preference: "offline",
+    })) {
+      moodEvents.push(ev);
+    }
+    const moodDone = moodEvents.find((e) => e.type === "done");
+    expect(moodEvents.some((e) => e.type === "tool")).toBe(false);
+    expect(moodDone && moodDone.type === "done" ? moodDone.fullText : "").toContain("Nitesh");
+    expect(moodDone && moodDone.type === "done" ? moodDone.fullText : "").toContain("15 minutes");
+
+    // 4. Gujarati command invokes tool cleanly in offline mode and labels SYNC PENDING
     const gujEvents = [];
     for await (const ev of streamCompanionReply({
       message: "કાલે DAA નું revision રાખજે.",
@@ -555,6 +569,10 @@ describe("SHIV Personal AI Companion — Chat, Autonomous Tools, Memory & Securi
     const toolEv = gujEvents.find((e) => e.type === "tool");
     expect(toolEv && toolEv.type === "tool" ? toolEv.execution.toolName : "").toBe("createTask");
     expect(toolEv && toolEv.type === "tool" ? toolEv.execution.message : "").toContain("SYNC PENDING");
+
+    // 5. Offline dashboard profile identifies user as Nitesh
+    const fallbackDash = buildOfflineDashboardFallback();
+    expect(fallbackDash.settings.ownerName).toBe("Nitesh");
 
     process.env.DATABASE_OPTIONAL = prevOpt;
   });

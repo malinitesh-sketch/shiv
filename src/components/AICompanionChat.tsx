@@ -5,6 +5,8 @@ import {
   Bot,
   Brain,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   History,
   MessageSquarePlus,
   Mic,
@@ -22,6 +24,7 @@ import {
 import { AIStatusWidget } from "@/components/AIStatusWidget";
 import { Badge, Button, Card } from "@/components/ui";
 import type { AIProviderPreference } from "@/lib/ai/types";
+import { getClientCache, setClientCache } from "@/lib/client/dataCache";
 import { generateOperationId, runInstructionSmart } from "@/lib/offline/syncEngine";
 
 export interface ChatToolInfo {
@@ -79,14 +82,14 @@ const LOCAL_CONV_KEY = "shiv_ai_local_conversations_v1";
 const LOCAL_MEM_KEY = "shiv_ai_local_memories_v1";
 
 const QUICK_PROMPTS = [
+  "Aaje study karvanu man nathi",
+  "Tomorrow add DSA task",
   "Plan tomorrow",
   "I have university from 9 AM to 2 PM. Keep two hours for DSA.",
   "Show my pending tasks",
   "Today I solved LeetCode problem 203",
   "Move unfinished tasks to tomorrow",
   "કાલે DAA નું revision રાખજે.",
-  "Remind me at 7 PM to practice Stack in Java",
-  "How is my study progress?",
 ];
 
 interface SpeechRecognitionLike {
@@ -107,11 +110,22 @@ function getPreferredVoiceLang(choice: string): string {
 }
 
 export function AICompanionChat() {
-  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
-  const [activeConvId, setActiveConvId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
-  const [memories, setMemories] = useState<MemoryItem[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
+  const [conversations, setConversations] = useState<ConversationSummary[]>(
+    () => getClientCache<ConversationSummary[]>("ai_convs") || []
+  );
+  const [activeConvId, setActiveConvId] = useState<string | null>(
+    () => getClientCache<string>("ai_active_conv") || null
+  );
+  const [messages, setMessages] = useState<ChatMessageItem[]>(() => {
+    const cid = getClientCache<string>("ai_active_conv");
+    return (cid && getClientCache<ChatMessageItem[]>(`ai_msgs_${cid}`)) || [];
+  });
+  const [memories, setMemories] = useState<MemoryItem[]>(
+    () => getClientCache<MemoryItem[]>("ai_memories") || []
+  );
+  const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>(
+    () => getClientCache<AuditLogRow[]>("ai_audit_logs") || []
+  );
 
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
@@ -120,6 +134,7 @@ export function AICompanionChat() {
   const [statusFeedback, setStatusFeedback] = useState("");
   const [rightTab, setRightTab] = useState<"chat" | "memory" | "audit">("chat");
   const [showSidebarMobile, setShowSidebarMobile] = useState(false);
+  const [showStatusMobile, setShowStatusMobile] = useState(false);
 
   // Voice input state
   const [voiceLang, setVoiceLang] = useState<"en" | "hi" | "gu">("en");
@@ -132,10 +147,11 @@ export function AICompanionChat() {
   const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
   const [editingMemoryText, setEditingMemoryText] = useState("");
 
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const scrollAnchorRef = useRef<HTMLDivElement | null>(null);
 
   const scrollToBottom = useCallback(() => {
-    scrollAnchorRef.current?.scrollIntoView({ behavior: "smooth" });
+    scrollAnchorRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, []);
 
   useEffect(() => {
@@ -152,7 +168,7 @@ export function AICompanionChat() {
         };
         if (parsed.conversations && parsed.conversations.length > 0) {
           setConversations(parsed.conversations);
-          const firstId = parsed.conversations[0].id;
+          const firstId = activeConvId || parsed.conversations[0].id;
           setActiveConvId(firstId);
           setMessages(parsed.messagesByConv?.[firstId] || []);
         }
@@ -162,12 +178,15 @@ export function AICompanionChat() {
         setMemories(JSON.parse(rawMems) as MemoryItem[]);
       }
     } catch {
-      // ignore local storage parse errors
+      // ignore local storage errors
     }
-  }, []);
+  }, [activeConvId]);
 
   const saveLocalConversationSnapshot = useCallback(
     (convList: ConversationSummary[], convId: string, convMessages: ChatMessageItem[]) => {
+      setClientCache("ai_convs", convList);
+      setClientCache("ai_active_conv", convId);
+      setClientCache(`ai_msgs_${convId}`, convMessages.slice(-60));
       try {
         const raw = localStorage.getItem(LOCAL_CONV_KEY);
         const existing = raw
@@ -211,14 +230,19 @@ export function AICompanionChat() {
         } else {
           const list = convJson.conversations || [];
           setConversations(list);
+          setClientCache("ai_convs", list);
           if (list.length > 0 && !activeConvId) {
-            setActiveConvId(list[0].id);
-            const msgRes = await fetch(`/api/ai/conversations?conversationId=${encodeURIComponent(list[0].id)}`, {
+            const firstId = list[0].id;
+            setActiveConvId(firstId);
+            setClientCache("ai_active_conv", firstId);
+            const msgRes = await fetch(`/api/ai/conversations?conversationId=${encodeURIComponent(firstId)}`, {
               cache: "no-store",
             });
             if (msgRes.ok) {
               const msgJson = (await msgRes.json()) as { messages?: ChatMessageItem[] };
-              setMessages(msgJson.messages || []);
+              const loadedMsgs = msgJson.messages || [];
+              setMessages(loadedMsgs);
+              setClientCache(`ai_msgs_${firstId}`, loadedMsgs);
             }
           }
         }
@@ -231,13 +255,16 @@ export function AICompanionChat() {
         const memJson = (await memRes.json()) as { offlineMode?: boolean; memories?: MemoryItem[] };
         if (!memJson.offlineMode && memJson.memories) {
           setMemories(memJson.memories);
+          setClientCache("ai_memories", memJson.memories);
           localStorage.setItem(LOCAL_MEM_KEY, JSON.stringify(memJson.memories));
         }
       }
 
       if (logRes.ok) {
         const logJson = (await logRes.json()) as { logs?: AuditLogRow[] };
-        setAuditLogs(logJson.logs || []);
+        const logs = logJson.logs || [];
+        setAuditLogs(logs);
+        setClientCache("ai_audit_logs", logs);
       }
 
       setOfflineMode(isOffline);
@@ -253,15 +280,22 @@ export function AICompanionChat() {
 
   const selectConversation = async (convId: string) => {
     setActiveConvId(convId);
+    setClientCache("ai_active_conv", convId);
     setShowSidebarMobile(false);
     setErrorBanner("");
+
+    const cachedMsgs = getClientCache<ChatMessageItem[]>(`ai_msgs_${convId}`);
+    if (cachedMsgs) {
+      setMessages(cachedMsgs);
+    }
+
     if (offlineMode) {
       try {
         const raw = localStorage.getItem(LOCAL_CONV_KEY);
         const parsed = raw ? (JSON.parse(raw) as { messagesByConv?: Record<string, ChatMessageItem[]> }) : {};
         setMessages(parsed.messagesByConv?.[convId] || []);
       } catch {
-        setMessages([]);
+        if (!cachedMsgs) setMessages([]);
       }
       return;
     }
@@ -272,10 +306,12 @@ export function AICompanionChat() {
       });
       if (res.ok) {
         const json = (await res.json()) as { messages?: ChatMessageItem[] };
-        setMessages(json.messages || []);
+        const loaded = json.messages || [];
+        setMessages(loaded);
+        setClientCache(`ai_msgs_${convId}`, loaded);
       }
     } catch {
-      setErrorBanner("Could not load conversation messages.");
+      if (!cachedMsgs) setErrorBanner("Could not load conversation messages.");
     }
   };
 
@@ -286,7 +322,10 @@ export function AICompanionChat() {
     setShowSidebarMobile(false);
     const localId = `local_conv_${Date.now().toString(36)}`;
     if (offlineMode || (typeof navigator !== "undefined" && !navigator.onLine)) {
-      const nextList = [{ id: localId, title: "New Study Chat", lastMessageAt: new Date().toISOString() }, ...conversations];
+      const nextList = [
+        { id: localId, title: "New Study Chat", lastMessageAt: new Date().toISOString() },
+        ...conversations,
+      ];
       setConversations(nextList);
       setActiveConvId(localId);
       saveLocalConversationSnapshot(nextList, localId, []);
@@ -304,6 +343,7 @@ export function AICompanionChat() {
         if (json.conversation) {
           setConversations((prev) => [json.conversation!, ...prev]);
           setActiveConvId(json.conversation.id);
+          setClientCache("ai_active_conv", json.conversation.id);
           return;
         }
       }
@@ -320,7 +360,9 @@ export function AICompanionChat() {
       setMessages([]);
     }
     if (!offlineMode) {
-      await fetch(`/api/ai/conversations?id=${encodeURIComponent(convId)}`, { method: "DELETE" }).catch(() => null);
+      await fetch(`/api/ai/conversations?id=${encodeURIComponent(convId)}`, { method: "DELETE" }).catch(
+        () => null
+      );
     }
   };
 
@@ -478,7 +520,6 @@ export function AICompanionChat() {
     const isNavigatorOffline = typeof navigator !== "undefined" && !navigator.onLine;
 
     if (isNavigatorOffline) {
-      // Full browser offline path -> IndexedDB queue + Layer 1
       const smart = await runInstructionSmart(content, { preference: pref, isOnline: false });
       const finalAssistant: ChatMessageItem = {
         id: assistantMsgId,
@@ -486,7 +527,7 @@ export function AICompanionChat() {
         content: smart.message,
         createdAt: new Date().toISOString(),
         providerUsed: "OfflineRuleEngine",
-        layerUsed: "layer1",
+        layerUsed: "layer1_offline",
         streaming: false,
         tool: smart.intent
           ? {
@@ -499,10 +540,9 @@ export function AICompanionChat() {
       const updated = [...nextHistory, finalAssistant];
       setMessages(updated);
       const cid = activeConvId || `local_conv_${Date.now().toString(36)}`;
-      const convList =
-        conversations.some((c) => c.id === cid)
-          ? conversations
-          : [{ id: cid, title: content.slice(0, 48), lastMessageAt: nowIso }, ...conversations];
+      const convList = conversations.some((c) => c.id === cid)
+        ? conversations
+        : [{ id: cid, title: content.slice(0, 48), lastMessageAt: nowIso }, ...conversations];
       setActiveConvId(cid);
       setConversations(convList);
       saveLocalConversationSnapshot(convList, cid, updated);
@@ -597,6 +637,7 @@ export function AICompanionChat() {
                 const map = new Map(prev.map((m) => [m.key, m]));
                 for (const sm of ev.savedMemories!) map.set(sm.key, sm);
                 const merged = Array.from(map.values());
+                setClientCache("ai_memories", merged);
                 localStorage.setItem(LOCAL_MEM_KEY, JSON.stringify(merged));
                 return merged;
               });
@@ -660,12 +701,11 @@ export function AICompanionChat() {
               setErrorBanner(ev.error || "AI response error");
             }
           } catch {
-            // ignore malformed event
+            // ignore malformed chunk
           }
         }
       }
 
-      // If stream executed a tool while DB was unavailable, also queue via runInstructionSmart for sync
       if (metaInfo.offlineMode && toolInfo) {
         await runInstructionSmart(content, { preference: "offline", isOnline: false });
       } else if (!metaInfo.offlineMode && toolInfo) {
@@ -682,7 +722,8 @@ export function AICompanionChat() {
           m.id === assistantMsgId
             ? {
                 ...m,
-                content: "Sorry, I hit a connection issue while responding. Please try again or switch to Offline mode.",
+                content:
+                  "Sorry Nitesh, connection hit a snag while replying. Try again or switch to Offline mode!",
                 streaming: false,
               }
             : m
@@ -713,6 +754,7 @@ export function AICompanionChat() {
       if (json.memory) {
         setMemories((prev) => {
           const next = [json.memory!, ...prev];
+          setClientCache("ai_memories", next);
           localStorage.setItem(LOCAL_MEM_KEY, JSON.stringify(next));
           return next;
         });
@@ -740,6 +782,7 @@ export function AICompanionChat() {
       }
       setMemories((prev) => {
         const next = prev.map((m) => (m.id === id ? { ...m, content: clean } : m));
+        setClientCache("ai_memories", next);
         localStorage.setItem(LOCAL_MEM_KEY, JSON.stringify(next));
         return next;
       });
@@ -753,6 +796,7 @@ export function AICompanionChat() {
   const handleDeleteMemory = async (id: string) => {
     setMemories((prev) => {
       const next = prev.filter((m) => m.id !== id);
+      setClientCache("ai_memories", next);
       localStorage.setItem(LOCAL_MEM_KEY, JSON.stringify(next));
       return next;
     });
@@ -762,38 +806,40 @@ export function AICompanionChat() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Sparkles className="w-6 h-6 text-indigo-500" /> SHIV Personal AI Companion
+    <div className="space-y-3 sm:space-y-4">
+      {/* Compact Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2 text-lg sm:text-2xl font-bold tracking-tight">
+            <Sparkles className="h-5 w-5 sm:h-6 sm:w-6 shrink-0 text-[var(--accent)]" />
+            <span className="truncate">SHIV AI Companion</span>
           </h1>
-          <p className="text-sm text-[var(--muted)]">
-            Natural chat + autonomous task, planner & progress tools in English, ગુજરાતી, and Hinglish.
+          <p className="text-xs text-[var(--text-muted)]">
+            Hey Nitesh — chat naturally in English, ગુજરાતી, or Hinglish.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <Button
             size="sm"
             variant={rightTab === "chat" ? "primary" : "secondary"}
             onClick={() => setRightTab("chat")}
           >
-            <Bot className="w-4 h-4 mr-1" /> Chat
+            <Bot className="h-3.5 w-3.5" /> Chat
           </Button>
           <Button
             size="sm"
             variant={rightTab === "memory" ? "primary" : "secondary"}
             onClick={() => setRightTab("memory")}
           >
-            <Brain className="w-4 h-4 mr-1" /> Memory ({memories.length})
+            <Brain className="h-3.5 w-3.5" /> Memory ({memories.length})
           </Button>
           <Button
             size="sm"
             variant={rightTab === "audit" ? "primary" : "secondary"}
             onClick={() => setRightTab("audit")}
           >
-            <ShieldCheck className="w-4 h-4 mr-1" /> Audit ({auditLogs.length})
+            <ShieldCheck className="h-3.5 w-3.5" /> Audit ({auditLogs.length})
           </Button>
           <Button
             size="sm"
@@ -801,66 +847,73 @@ export function AICompanionChat() {
             className="md:hidden"
             onClick={() => setShowSidebarMobile((s) => !s)}
           >
-            <History className="w-4 h-4 mr-1" /> History
+            <History className="h-3.5 w-3.5" /> Chats
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="md:hidden"
+            onClick={() => setShowStatusMobile((s) => !s)}
+          >
+            {showStatusMobile ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />} AI Engine
           </Button>
         </div>
       </div>
 
-      <AIStatusWidget onSyncComplete={loadInitialData} />
+      {/* Collapsible on mobile, always visible on desktop */}
+      <div className={showStatusMobile ? "block" : "hidden md:block"}>
+        <AIStatusWidget onSyncComplete={loadInitialData} />
+      </div>
 
       {errorBanner && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-600 dark:text-rose-400">
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs sm:text-sm text-rose-500">
           {errorBanner}
         </div>
       )}
       {statusFeedback && (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-700 dark:text-emerald-300">
+        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-xs sm:text-sm text-emerald-500">
           {statusFeedback}
         </div>
       )}
 
       {rightTab === "chat" && (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-12">
           {/* Conversation History Sidebar */}
-          <aside
-            className={`md:col-span-3 space-y-2 ${
-              showSidebarMobile ? "block" : "hidden md:block"
-            }`}
-          >
-            <Card className="p-3 space-y-3">
+          <aside className={`md:col-span-3 space-y-2 ${showSidebarMobile ? "block" : "hidden md:block"}`}>
+            <Card className="space-y-3 p-3">
               <Button className="w-full" size="sm" onClick={handleNewConversation}>
-                <MessageSquarePlus className="w-4 h-4 mr-1.5" /> New Conversation
+                <MessageSquarePlus className="h-4 w-4" /> New Conversation
               </Button>
-              <div className="text-xs font-semibold uppercase tracking-wide text-[var(--muted)] px-1">
+              <div className="px-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
                 Recent Chats
               </div>
-              <div className="space-y-1 max-h-[380px] overflow-y-auto pr-1">
+              <div className="max-h-52 md:max-h-[380px] space-y-1 overflow-y-auto pr-1">
                 {conversations.length === 0 && (
-                  <p className="text-xs text-[var(--muted)] px-1 py-2">
-                    Start chatting to save conversation history.
+                  <p className="px-1 py-2 text-xs text-[var(--text-muted)]">
+                    Start chatting to build history.
                   </p>
                 )}
                 {conversations.map((conv) => (
                   <div
                     key={conv.id}
-                    className={`group flex items-center justify-between gap-1 rounded-lg px-2.5 py-2 text-xs cursor-pointer transition ${
+                    className={`group flex cursor-pointer items-center justify-between gap-1 rounded-xl px-2.5 py-2 text-xs transition ${
                       activeConvId === conv.id
-                        ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-medium"
-                        : "hover:bg-black/5 dark:hover:bg-white/5"
+                        ? "bg-[var(--accent-soft)] text-[var(--accent)] font-medium"
+                        : "hover:bg-[var(--surface-elevated)]"
                     }`}
                     onClick={() => selectConversation(conv.id)}
                   >
-                    <span className="truncate flex-1">{conv.title || "Study Chat"}</span>
+                    <span className="flex-1 truncate">{conv.title || "Study Chat"}</span>
                     <button
                       type="button"
                       aria-label="Delete conversation"
-                      className="opacity-60 hover:opacity-100 text-rose-500 p-0.5"
+                      className="p-1 text-rose-500 opacity-70 hover:opacity-100"
                       onClick={(e) => {
                         e.stopPropagation();
                         handleDeleteConversation(conv.id);
                       }}
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 ))}
@@ -869,17 +922,17 @@ export function AICompanionChat() {
           </aside>
 
           {/* Main Messaging Canvas */}
-          <div className="md:col-span-9 flex flex-col">
-            <Card className="flex flex-col h-[540px] sm:h-[600px] p-0 overflow-hidden">
+          <div className="md:col-span-9 flex min-w-0 flex-col">
+            <Card className="flex h-[calc(100dvh-13.5rem)] min-h-[410px] sm:h-[600px] flex-col overflow-hidden p-0 sm:p-0">
               {/* Quick Chips Bar */}
-              <div className="border-b border-[var(--border)] px-3 py-2 flex items-center gap-1.5 overflow-x-auto bg-black/[0.02] dark:bg-white/[0.02]">
+              <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b bg-[var(--surface-elevated)]/50 px-3 py-2">
                 {QUICK_PROMPTS.map((qp) => (
                   <button
                     key={qp}
                     type="button"
                     disabled={sending}
                     onClick={() => sendMessage(qp)}
-                    className="shrink-0 text-[11px] rounded-full border border-[var(--border)] px-2.5 py-1 hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition"
+                    className="shrink-0 rounded-full border bg-[var(--surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] active:scale-95"
                   >
                     {qp}
                   </button>
@@ -887,58 +940,77 @@ export function AICompanionChat() {
               </div>
 
               {/* Message Feed */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              <div
+                ref={scrollContainerRef}
+                className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain p-3 sm:p-4"
+              >
                 {messages.length === 0 && (
-                  <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-3 py-8">
-                    <div className="w-12 h-12 rounded-2xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center">
-                      <Bot className="w-6 h-6" />
+                  <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center space-y-3 py-6 text-center">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                      <Bot className="h-6 w-6" />
                     </div>
-                    <h2 className="font-semibold text-base">Hey Shiv, how can we crush today&apos;s goals?</h2>
-                    <p className="text-xs text-[var(--muted)] leading-relaxed">
-                      Talk to me naturally in English, Gujarati, or Hinglish. I can plan your tomorrow around
-                      college hours, create/update/complete tasks, check conflicts, log LeetCode progress, and
-                      remember your study preferences.
+                    <h2 className="text-base font-semibold">Hey Nitesh! SHIV here 👋</h2>
+                    <p className="text-xs leading-relaxed text-[var(--text-muted)]">
+                      Tell me what&apos;s on your mind — plan tomorrow around college hours, add/move tasks, log
+                      LeetCode problems, or vent when study mood is low!
                     </p>
                   </div>
                 )}
 
                 {messages.map((m) => {
                   const isUser = m.role === "user";
+                  const isTyping = !isUser && m.streaming && !m.content;
                   return (
                     <div
                       key={m.id}
-                      className={`flex items-start gap-2.5 ${isUser ? "flex-row-reverse" : "flex-row"}`}
+                      className={`shiv-fade-up flex items-end gap-2 ${
+                        isUser ? "flex-row-reverse" : "flex-row"
+                      }`}
                     >
                       <div
-                        className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+                        className={`flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full ${
                           isUser
-                            ? "bg-indigo-600 text-white"
-                            : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+                            ? "bg-[var(--accent)] text-white"
+                            : "border border-emerald-500/30 bg-emerald-500/15 text-emerald-500"
                         }`}
                       >
-                        {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+                        {isUser ? <User className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Bot className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
                       </div>
 
-                      <div className={`max-w-[85%] sm:max-w-[78%] space-y-1.5 ${isUser ? "items-end" : "items-start"}`}>
+                      <div
+                        className={`flex max-w-[84%] sm:max-w-[76%] flex-col space-y-1 ${
+                          isUser ? "items-end" : "items-start"
+                        }`}
+                      >
                         <div
-                          className={`rounded-2xl px-3.5 py-2.5 text-sm whitespace-pre-wrap leading-relaxed ${
+                          className={`rounded-2xl px-3.5 py-2.5 text-[13px] sm:text-sm leading-relaxed whitespace-pre-wrap break-words ${
                             isUser
-                              ? "bg-indigo-600 text-white rounded-tr-sm"
-                              : "bg-black/[0.04] dark:bg-white/[0.06] border border-[var(--border)] rounded-tl-sm"
+                              ? "rounded-br-sm bg-[var(--accent)] text-white shadow-sm"
+                              : "rounded-bl-sm border bg-[var(--surface-elevated)] text-[var(--text-primary)]"
                           }`}
                         >
-                          {m.content || (m.streaming ? "Thinking..." : "")}
-                          {m.streaming && (
-                            <span className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-indigo-500 animate-pulse" />
+                          {isTyping ? (
+                            <span className="inline-flex items-center gap-1 py-0.5" aria-label="SHIV is typing">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-muted)] animate-bounce [animation-delay:-0.25s]" />
+                              <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-muted)] animate-bounce [animation-delay:-0.12s]" />
+                              <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-muted)] animate-bounce" />
+                            </span>
+                          ) : (
+                            <>
+                              {m.content}
+                              {m.streaming && (
+                                <span className="ml-1 inline-block h-3.5 w-1.5 align-middle bg-[var(--accent)] animate-pulse" />
+                              )}
+                            </>
                           )}
                         </div>
 
-                        {/* Inline Autonomous Tool Action Box */}
+                        {/* Inline Autonomous Tool Action Card */}
                         {m.tool && (
-                          <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 px-3 py-2 text-xs space-y-1.5">
+                          <div className="w-full rounded-xl border border-[var(--accent)]/30 bg-[var(--accent-soft)]/40 px-3 py-2 text-xs space-y-1.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="font-semibold text-indigo-700 dark:text-indigo-300">
-                                Tool: {m.tool.toolName}
+                              <span className="font-semibold text-[var(--accent)]">
+                                Action: {m.tool.toolName}
                               </span>
                               <Badge
                                 variant={
@@ -954,7 +1026,7 @@ export function AICompanionChat() {
                                 {m.tool.status}
                               </Badge>
                             </div>
-                            {m.tool.message && <p className="text-[var(--muted)]">{m.tool.message}</p>}
+                            {m.tool.message && <p className="text-[var(--text-secondary)]">{m.tool.message}</p>}
                             <div className="flex flex-wrap gap-2">
                               {m.tool.requiresConfirmation && m.tool.actionLogId && (
                                 <>
@@ -962,14 +1034,14 @@ export function AICompanionChat() {
                                     size="sm"
                                     onClick={() => handleConfirmOrCancel(m.tool!.actionLogId!, true)}
                                   >
-                                    <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Confirm
+                                    <CheckCircle2 className="h-3.5 w-3.5" /> Confirm
                                   </Button>
                                   <Button
                                     size="sm"
                                     variant="danger"
                                     onClick={() => handleConfirmOrCancel(m.tool!.actionLogId!, false)}
                                   >
-                                    <XCircle className="w-3.5 h-3.5 mr-1" /> Cancel
+                                    <XCircle className="h-3.5 w-3.5" /> Cancel
                                   </Button>
                                 </>
                               )}
@@ -979,7 +1051,7 @@ export function AICompanionChat() {
                                   variant="secondary"
                                   onClick={() => handleUndo(m.tool!.actionLogId!)}
                                 >
-                                  <Undo2 className="w-3.5 h-3.5 mr-1" /> Undo
+                                  <Undo2 className="h-3.5 w-3.5" /> Undo
                                 </Button>
                               )}
                             </div>
@@ -987,10 +1059,12 @@ export function AICompanionChat() {
                         )}
 
                         <div
-                          className={`flex flex-wrap items-center gap-2 text-[10px] text-[var(--muted)] px-1 ${
+                          className={`flex flex-wrap items-center gap-1.5 px-1 text-[10px] text-[var(--text-muted)] ${
                             isUser ? "justify-end" : "justify-start"
                           }`}
                         >
+                          <span>{isUser ? "Nitesh" : "SHIV"}</span>
+                          <span>•</span>
                           <span>
                             {new Date(m.createdAt).toLocaleTimeString([], {
                               hour: "2-digit",
@@ -998,7 +1072,6 @@ export function AICompanionChat() {
                             })}
                           </span>
                           {!isUser && m.providerUsed && <span>• {m.providerUsed}</span>}
-                          {!isUser && m.layerUsed && <span>({m.layerUsed})</span>}
                           {!isUser && m.languageDetected && <span>• {m.languageDetected}</span>}
                         </div>
                       </div>
@@ -1008,17 +1081,17 @@ export function AICompanionChat() {
                 <div ref={scrollAnchorRef} />
               </div>
 
-              {/* Composer */}
+              {/* Sticky Bottom Composer */}
               <form
-                onSubmit={(e) => {
+                onSubmit={(e: React.FormEvent) => {
                   e.preventDefault();
                   sendMessage();
                 }}
-                className="border-t border-[var(--border)] p-3 flex items-center gap-2 bg-[var(--card)]"
+                className="flex shrink-0 items-center gap-1.5 sm:gap-2 border-t bg-[var(--surface)] p-2.5 sm:p-3"
               >
                 <select
                   aria-label="Voice language"
-                  className="w-20 rounded-xl border bg-[var(--surface-elevated)] px-2 py-2 text-xs text-[var(--text-primary)] outline-none"
+                  className="h-10 rounded-xl border bg-[var(--surface-elevated)] px-2 text-xs text-[var(--text-primary)] outline-none"
                   value={voiceLang}
                   onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
                     setVoiceLang(e.target.value as "en" | "hi" | "gu")
@@ -1033,19 +1106,32 @@ export function AICompanionChat() {
                   size="sm"
                   variant={listening ? "danger" : "secondary"}
                   onClick={toggleVoiceInput}
-                  title="Voice input"
+                  aria-label="Voice input"
+                  className="shrink-0"
                 >
-                  {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                  {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
                 </Button>
                 <input
-                  className="flex-1 rounded-xl border bg-[var(--surface-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+                  className="min-w-0 flex-1 h-10 rounded-xl border bg-[var(--surface-elevated)] px-3 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
                   value={input}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setInput(e.target.value)}
-                  placeholder="Ask SHIV anything or give a task command..."
+                  onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      sendMessage();
+                    }
+                  }}
+                  placeholder="Message SHIV..."
                   disabled={sending}
                 />
-                <Button type="submit" disabled={sending || !input.trim()}>
-                  <Send className="w-4 h-4 mr-1" /> {sending ? "..." : "Send"}
+                <Button
+                  type="submit"
+                  disabled={sending || !input.trim()}
+                  className="shrink-0 h-10 px-3 sm:px-4"
+                  aria-label="Send message"
+                >
+                  <Send className="h-4 w-4" />
+                  <span className="hidden sm:inline">{sending ? "..." : "Send"}</span>
                 </Button>
               </form>
             </Card>
@@ -1056,14 +1142,14 @@ export function AICompanionChat() {
       {rightTab === "memory" && (
         <div className="space-y-4">
           <Card>
-            <h2 className="font-semibold text-base mb-1 flex items-center gap-2">
-              <Brain className="w-4 h-4 text-indigo-500" /> Persistent Conversational Memory
+            <h2 className="mb-1 flex items-center gap-2 text-base font-semibold">
+              <Brain className="h-4 w-4 text-[var(--accent)]" /> Persistent Conversational Memory
             </h2>
-            <p className="text-xs text-[var(--muted)] mb-3">
-              SHIV automatically remembers your study goals, university timings, and preferences — and you can
-              inspect, add, edit, or delete them anytime. Secrets/passwords are never stored.
+            <p className="mb-3 text-xs text-[var(--text-muted)]">
+              SHIV automatically remembers Nitesh&apos;s study goals, university schedule, and preferences — inspect,
+              edit, or delete them anytime. Secrets are never stored.
             </p>
-            <form onSubmit={handleAddMemory} className="flex flex-col sm:flex-row gap-2">
+            <form onSubmit={handleAddMemory} className="flex flex-col gap-2 sm:flex-row">
               <select
                 className="sm:w-40 rounded-xl border bg-[var(--surface-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none"
                 value={newMemoryCategory}
@@ -1078,20 +1164,20 @@ export function AICompanionChat() {
                 <option value="context">Context</option>
               </select>
               <input
-                className="flex-1 rounded-xl border bg-[var(--surface-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+                className="min-w-0 flex-1 rounded-xl border bg-[var(--surface-elevated)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
                 value={newMemoryContent}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewMemoryContent(e.target.value)}
                 placeholder='e.g. "I prefer solving 2 Java DSA problems every evening after 6 PM"'
               />
-              <Button type="submit">
-                <Plus className="w-4 h-4 mr-1" /> Save
+              <Button type="submit" className="shrink-0">
+                <Plus className="h-4 w-4" /> Save
               </Button>
             </form>
           </Card>
 
           <Card>
             {memories.length === 0 ? (
-              <p className="text-sm text-[var(--muted)] py-4 text-center">
+              <p className="py-4 text-center text-sm text-[var(--text-muted)]">
                 No memories stored yet. Chat with SHIV or add a preference above.
               </p>
             ) : (
@@ -1099,17 +1185,17 @@ export function AICompanionChat() {
                 {memories.map((mem) => (
                   <div
                     key={mem.id}
-                    className="rounded-xl border border-[var(--border)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    className="flex flex-col justify-between gap-2 rounded-xl border p-3 sm:flex-row sm:items-center"
                   >
-                    <div className="flex-1 space-y-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-2">
                         <Badge variant="accent">{mem.category}</Badge>
                         <Badge>{mem.source}</Badge>
                       </div>
                       {editingMemoryId === mem.id ? (
-                        <div className="flex gap-2 mt-1">
+                        <div className="mt-1 flex flex-wrap gap-2">
                           <input
-                            className="flex-1 rounded-xl border bg-[var(--surface-elevated)] px-3 py-1.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
+                            className="min-w-0 flex-1 rounded-xl border bg-[var(--surface-elevated)] px-3 py-1.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--accent)]"
                             value={editingMemoryText}
                             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEditingMemoryText(e.target.value)}
                           />
@@ -1128,10 +1214,10 @@ export function AICompanionChat() {
                           </Button>
                         </div>
                       ) : (
-                        <p className="text-sm">{mem.content}</p>
+                        <p className="text-sm break-words">{mem.content}</p>
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <Button
                         size="sm"
                         variant="ghost"
@@ -1140,14 +1226,10 @@ export function AICompanionChat() {
                           setEditingMemoryText(mem.content);
                         }}
                       >
-                        <Pencil className="w-3.5 h-3.5" />
+                        <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDeleteMemory(mem.id)}
-                      >
-                        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                      <Button size="sm" variant="ghost" onClick={() => handleDeleteMemory(mem.id)}>
+                        <Trash2 className="h-3.5 w-3.5 text-rose-500" />
                       </Button>
                     </div>
                   </div>
@@ -1160,22 +1242,22 @@ export function AICompanionChat() {
 
       {rightTab === "audit" && (
         <Card>
-          <h2 className="font-semibold text-base mb-3 flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-indigo-500" /> AI Action Audit Log (Validated &amp; Undoable)
+          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
+            <ShieldCheck className="h-4 w-4 text-[var(--accent)]" /> AI Action Audit Log (Validated &amp; Undoable)
           </h2>
           {auditLogs.length === 0 ? (
-            <p className="text-sm text-[var(--muted)]">
-              No server audit logs loaded yet (run a command while online to see MongoDB logs).
+            <p className="text-sm text-[var(--text-muted)]">
+              No server audit logs loaded yet (run an action while online to inspect logs).
             </p>
           ) : (
             <div className="space-y-2.5">
               {auditLogs.map((log) => (
                 <div
                   key={log._id}
-                  className="rounded-xl border border-[var(--border)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  className="flex flex-col justify-between gap-2 rounded-xl border p-3 sm:flex-row sm:items-center"
                 >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant="accent">{log.toolName}</Badge>
                       <Badge>{log.languageDetected}</Badge>
                       <Badge>{log.providerUsed}</Badge>
@@ -1193,10 +1275,10 @@ export function AICompanionChat() {
                         {log.status}
                       </Badge>
                     </div>
-                    <p className="text-sm font-medium mt-1">&ldquo;{log.instruction}&rdquo;</p>
-                    <p className="text-xs text-[var(--muted)]">{log.message}</p>
+                    <p className="mt-1 text-sm font-medium break-words">&ldquo;{log.instruction}&rdquo;</p>
+                    <p className="text-xs text-[var(--text-muted)] break-words">{log.message}</p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex shrink-0 items-center gap-2">
                     {log.status === "pending_confirmation" && (
                       <>
                         <Button size="sm" onClick={() => handleConfirmOrCancel(log._id, true)}>
@@ -1209,7 +1291,7 @@ export function AICompanionChat() {
                     )}
                     {log.status === "executed" && (
                       <Button size="sm" variant="secondary" onClick={() => handleUndo(log._id)}>
-                        <Undo2 className="w-3.5 h-3.5 mr-1" /> Undo
+                        <Undo2 className="h-3.5 w-3.5" /> Undo
                       </Button>
                     )}
                   </div>

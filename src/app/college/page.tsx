@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, BookOpen, Calendar, CheckSquare, GraduationCap, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Button, Card, ProgressBar } from "@/components/ui";
+import { getClientCache, setClientCache } from "@/lib/client/dataCache";
 
 interface SubjectDoc {
   _id: string;
@@ -77,10 +78,26 @@ export default function CollegePage() {
       fetch("/api/exams"),
       fetch("/api/settings"),
     ]);
-    if (sRes.ok) setSubjects(((await sRes.json()) as { subjects: SubjectDoc[] }).subjects || []);
-    if (uRes.ok) setUnits(((await uRes.json()) as { units: SyllabusUnitDoc[] }).units || []);
-    if (aRes.ok) setAssignments(((await aRes.json()) as { assignments: AssignmentDoc[] }).assignments || []);
-    if (eRes.ok) setExams(((await eRes.json()) as { exams: ExamDoc[] }).exams || []);
+    if (sRes.ok) {
+      const val = ((await sRes.json()) as { subjects: SubjectDoc[] }).subjects || [];
+      setSubjects(val);
+      setClientCache("college_subjects", val);
+    }
+    if (uRes.ok) {
+      const val = ((await uRes.json()) as { units: SyllabusUnitDoc[] }).units || [];
+      setUnits(val);
+      setClientCache("college_units", val);
+    }
+    if (aRes.ok) {
+      const val = ((await aRes.json()) as { assignments: AssignmentDoc[] }).assignments || [];
+      setAssignments(val);
+      setClientCache("college_assignments", val);
+    }
+    if (eRes.ok) {
+      const val = ((await eRes.json()) as { exams: ExamDoc[] }).exams || [];
+      setExams(val);
+      setClientCache("college_exams", val);
+    }
     if (setRes.ok) {
       const sj = (await setRes.json()) as {
         settings?: { examModeEnabled?: boolean; timetable?: typeof timetable };
@@ -470,7 +487,7 @@ export default function CollegePage() {
                     </button>
                   </div>
                   {dayObj.slots.map((slot, sIdx) => (
-                    <div key={sIdx} className="grid grid-cols-4 gap-1.5 text-xs">
+                    <div key={sIdx} className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs">
                       <input
                         value={slot.startTime}
                         onChange={(e) => {

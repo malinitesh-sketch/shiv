@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Code2, Plus, Target, Terminal } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Badge, Button, Card, ProgressBar } from "@/components/ui";
+import { getClientCache, setClientCache } from "@/lib/client/dataCache";
 
 interface RoadmapTopic {
   _id: string;
@@ -53,10 +54,16 @@ interface GapDoc {
 
 export default function DSAPage() {
   const [tab, setTab] = useState<"leetcode" | "dsa" | "codechef" | "python" | "java" | "gaps">("leetcode");
-  const [roadmaps, setRoadmaps] = useState<RoadmapTopic[]>([]);
-  const [problems, setProblems] = useState<LeetCodeDoc[]>([]);
-  const [ccEntries, setCcEntries] = useState<CodeChefDoc[]>([]);
-  const [gaps, setGaps] = useState<GapDoc[]>([]);
+  const [roadmaps, setRoadmaps] = useState<RoadmapTopic[]>(
+    () => getClientCache<RoadmapTopic[]>("dsa_roadmaps") || []
+  );
+  const [problems, setProblems] = useState<LeetCodeDoc[]>(
+    () => getClientCache<LeetCodeDoc[]>("dsa_problems") || []
+  );
+  const [ccEntries, setCcEntries] = useState<CodeChefDoc[]>(
+    () => getClientCache<CodeChefDoc[]>("dsa_cc") || []
+  );
+  const [gaps, setGaps] = useState<GapDoc[]>(() => getClientCache<GapDoc[]>("dsa_gaps") || []);
 
   // LeetCode form
   const [lcNum, setLcNum] = useState("");
@@ -88,10 +95,26 @@ export default function DSAPage() {
       fetch("/api/codechef"),
       fetch("/api/learning-gaps"),
     ]);
-    if (rRes.ok) setRoadmaps(((await rRes.json()) as { topics: RoadmapTopic[] }).topics || []);
-    if (lcRes.ok) setProblems(((await lcRes.json()) as { problems: LeetCodeDoc[] }).problems || []);
-    if (ccRes.ok) setCcEntries(((await ccRes.json()) as { entries: CodeChefDoc[] }).entries || []);
-    if (gRes.ok) setGaps(((await gRes.json()) as { gaps: GapDoc[] }).gaps || []);
+    if (rRes.ok) {
+      const val = ((await rRes.json()) as { topics: RoadmapTopic[] }).topics || [];
+      setRoadmaps(val);
+      setClientCache("dsa_roadmaps", val);
+    }
+    if (lcRes.ok) {
+      const val = ((await lcRes.json()) as { problems: LeetCodeDoc[] }).problems || [];
+      setProblems(val);
+      setClientCache("dsa_problems", val);
+    }
+    if (ccRes.ok) {
+      const val = ((await ccRes.json()) as { entries: CodeChefDoc[] }).entries || [];
+      setCcEntries(val);
+      setClientCache("dsa_cc", val);
+    }
+    if (gRes.ok) {
+      const val = ((await gRes.json()) as { gaps: GapDoc[] }).gaps || [];
+      setGaps(val);
+      setClientCache("dsa_gaps", val);
+    }
   }, []);
 
   useEffect(() => {
