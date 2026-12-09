@@ -44,3 +44,11 @@ next-env.d.ts
 
 # Uploaded local temp files
 /uploads
+
+# Android / Capacitor build artifacts
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/capacitor-cordova-android-plugins/
+/android/app/src/main/assets/public/

@@ -426,8 +426,8 @@ export default function TasksPage() {
               key={sc}
               onClick={() => setFilterScope(sc)}
               className={`rounded-full px-3 py-1.5 font-medium capitalize ${filterScope === sc
-                  ? "bg-[var(--accent)] text-white"
-                  : "border bg-[var(--surface)] text-[var(--text-secondary)]"
+                ? "bg-[var(--accent)] text-white"
+                : "border bg-[var(--surface)] text-[var(--text-secondary)]"
                 }`}
             >
               {sc} scope
@@ -439,8 +439,8 @@ export default function TasksPage() {
               key={st}
               onClick={() => setFilterStatus(st)}
               className={`rounded-full px-3 py-1.5 font-medium capitalize ${filterStatus === st
-                  ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-                  : "border bg-[var(--surface)] text-[var(--text-secondary)]"
+                ? "bg-[var(--accent-soft)] text-[var(--accent)]"
+                : "border bg-[var(--surface)] text-[var(--text-secondary)]"
                 }`}
             >
               {st}

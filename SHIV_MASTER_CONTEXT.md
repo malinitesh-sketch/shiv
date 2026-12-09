@@ -25,12 +25,10 @@
 
 ## Three-Layer Hybrid AI Architecture (Phase 13)
 1. **Layer 1 — Offline Rule Engine (`layer1RuleEngine.ts`)**: Pure TypeScript EN / Gujarati Unicode / Roman Gujarati / Hinglish intent parser + IndexedDB offline queue (`shiv_offline_db`) and sync engine.
-2. **Layer 2 — Local Ollama AI (`ollama.ts`)**: Private local/LAN Ollama client (`OLLAMA_BASE_URL`, `OLLAMA_MODEL=qwen2.5:7b`) with tool calling, structured JSON, and Zod validation.
-3. **Layer 3 — Optional Gemini Cloud AI (`gemini.ts`)**: Server-side multimodal Gemini integration (`gemini-3-flash-preview`) for screenshot/image/PDF Drop Zone extraction and deep analysis fallback, with automatic key rotation across configured keys.
+2. **Layer 2 — Local Ollama AI (`ollama.ts`)**: Private local/LAN Ollama client (`OLLAMA_BASE_URL`, `OLLAMA_MODEL=qwen2.5:7b`) for laptop usage; when running in cloud hosting (`isCloudHostedServer()`), loopback `localhost` Ollama checks are safely bypassed so remote OPPO F29 requests route immediately to Layer 3 Gemini or Layer 1.
+3. **Layer 3 — Optional Gemini Cloud AI (`gemini.ts`)**: Server-side multimodal Gemini integration (`gemini-3-flash-preview`) for screenshot/image/PDF Drop Zone extraction and remote Android AI reasoning.
 
-## Resilient `DATABASE_OPTIONAL` Startup Mode (Phase 14)
-- `DATABASE_OPTIONAL=true` (default in `.env.local` / `.env.example`) allows SHIV to launch and operate cleanly at `http://localhost:3000` even when MongoDB Atlas is completely unreachable.
-- `tryConnectDB()` uses fast 3.5s timeouts + a 15s failure cooldown so offline startup never hangs.
-- Authenticated local/offline sessions use HMAC-SHA256 signed `HttpOnly` cookies (`shiv_local_session`) without disabling security or exposing credentials.
-- IndexedDB (`shiv_offline_db` v2: `local_tasks`, `sync_queue`, `kv_cache`) supports offline task creation, completion, editing, deletion, dashboard snapshot caching, and queued background sync via `/api/sync`.
-- UI surfaces real-time database status badges: `DATABASE CONNECTED`, `OFFLINE MODE`, and `SYNC PENDING`.
+## Production Hosting & Android Capacitor App (`com.shiv.study`)
+- **Production Config**: `vercel.json` schedules `/api/cron/notifications` (`GET` & `POST` supported); `next.config.ts` provides `/api/health` CORS headers.
+- **Android APK (`com.shiv.study` / `SHIV`)**: `capacitor.config.ts` supports `CAPACITOR_SERVER_URL` for direct launch into the hosted HTTPS backend, with `capacitor-shell/index.html` providing auto-reconnect, friendly connection errors, and one-time fallback setup. `MainActivity.java` flushes `CookieManager` on pause for persistent `HttpOnly` sessions.
+- **Debug APK**: `D:\shiv\android\app\build\outputs\apk\debug\app-debug.apk`.

@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>SHIV — Personal AI Study OS</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: #090d16;
+        color: #f8fafc;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .card {
+        width: 100%;
+        max-width: 420px;
+        background: #111827;
+        border: 1px solid #1f2937;
+        border-radius: 20px;
+        padding: 24px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .logo {
+        width: 44px;
+        height: 44px;
+        border-radius: 14px;
+        background: #4f46e5;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 800;
+        font-size: 20px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 20px;
+      }
+      p {
+        margin: 6px 0 0;
+        font-size: 13px;
+        color: #94a3b8;
+        line-height: 1.45;
+      }
+      label {
+        display: block;
+        margin-top: 18px;
+        font-size: 12px;
+        color: #cbd5e1;
+        font-weight: 600;
+      }
+      input {
+        width: 100%;
+        margin-top: 6px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid #334155;
+        background: #0f172a;
+        color: #f8fafc;
+        font-size: 14px;
+        outline: none;
+      }
+      input:focus {
+        border-color: #6366f1;
+      }
+      button {
+        width: 100%;
+        margin-top: 14px;
+        padding: 12px 16px;
+        border-radius: 12px;
+        border: none;
+        background: #4f46e5;
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button.secondary {
+        background: #1e293b;
+        color: #cbd5e1;
+        margin-top: 10px;
+      }
+      .status {
+        margin-top: 14px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        font-size: 12px;
+        background: rgba(99, 102, 241, 0.14);
+        color: #c7d2fe;
+        display: none;
+      }
+      .status.error {
+        background: rgba(239, 68, 68, 0.14);
+        color: #fecaca;
+      }
+      .hidden {
+        display: none;
+      }
+      .note {
+        margin-top: 16px;
+        font-size: 11px;
+        color: #64748b;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div class="brand">
+        <div class="logo">S</div>
+        <div>
+          <h1>SHIV</h1>
+          <p id="subtitle">Connecting to your SHIV workspace...</p>
+        </div>
+      </div>
+
+      <div id="connectingPanel" class="hidden">
+        <p id="connectingText">Reaching your saved SHIV server...</p>
+        <button id="retryBtn" type="button">Retry Connection</button>
+        <button id="changeUrlBtn" type="button" class="secondary">Change Server URL</button>
+      </div>
+
+      <div id="setupPanel">
+        <p>
+          Fallback Setup: Enter your deployed SHIV HTTPS URL (or local laptop Wi-Fi URL) once.
+          Future launches will open your SHIV Dashboard directly.
+        </p>
+
+        <label for="serverUrl">SHIV Backend URL</label>
+        <input
+          id="serverUrl"
+          type="url"
+          placeholder="https://your-shiv-app.vercel.app"
+          autocomplete="url"
+        />
+
+        <button id="connectBtn" type="button">Connect &amp; Launch SHIV</button>
+        <button id="testBtn" type="button" class="secondary">Test Server Health</button>
+      </div>
+
+      <div id="statusBox" class="status"></div>
+
+      <p class="note">
+        Security: No MongoDB credentials or API keys are stored inside this APK. Sessions persist
+        via HttpOnly cookies.
+      </p>
+    </main>
+
+    <script>
+      const STORAGE_KEY = "shiv_capacitor_server_url";
+      const input = document.getElementById("serverUrl");
+      const statusBox = document.getElementById("statusBox");
+      const setupPanel = document.getElementById("setupPanel");
+      const connectingPanel = document.getElementById("connectingPanel");
+      const connectingText = document.getElementById("connectingText");
+      const subtitle = document.getElementById("subtitle");
+      const connectBtn = document.getElementById("connectBtn");
+      const testBtn = document.getElementById("testBtn");
+      const retryBtn = document.getElementById("retryBtn");
+      const changeUrlBtn = document.getElementById("changeUrlBtn");
+
+      function showStatus(msg, isError) {
+        statusBox.style.display = "block";
+        statusBox.textContent = msg;
+        statusBox.className = isError ? "status error" : "status";
+      }
+
+      function normalizeUrl(raw) {
+        const trimmed = (raw || "").trim().replace(/\/+$/, "");
+        if (!trimmed) return "";
+        if (!/^https?:\/\//i.test(trimmed)) return "https://" + trimmed;
+        return trimmed;
+      }
+
+      async function checkAndLaunch(url, autoMode) {
+        try {
+          if (autoMode) {
+            setupPanel.classList.add("hidden");
+            connectingPanel.classList.remove("hidden");
+            connectingText.textContent = "Connecting to " + url + "...";
+          }
+          showStatus("Checking SHIV backend...", false);
+          const ctrl = new AbortController();
+          setTimeout(() => ctrl.abort(), 6000);
+          const res = await fetch(url + "/api/health", { signal: ctrl.signal });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          localStorage.setItem(STORAGE_KEY, url);
+          window.location.replace(url);
+        } catch {
+          subtitle.textContent = "Server currently unreachable";
+          if (autoMode) {
+            connectingText.textContent =
+              "Could not reach " +
+              url +
+              ". Check your internet/Wi-Fi or server status and tap Retry.";
+          }
+          showStatus(
+            "Friendly Error: SHIV server (" + url + ") is unavailable right now.",
+            true
+          );
+        }
+      }
+
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        input.value = saved;
+        checkAndLaunch(saved, true);
+      } else {
+        subtitle.textContent = "4CSE4 Personal AI Study & Productivity OS";
+      }
+
+      connectBtn.addEventListener("click", () => {
+        const url = normalizeUrl(input.value);
+        if (!url) return showStatus("Enter a valid https:// or http:// LAN URL.", true);
+        checkAndLaunch(url, false);
+      });
+
+      retryBtn.addEventListener("click", () => {
+        const url = normalizeUrl(localStorage.getItem(STORAGE_KEY) || input.value);
+        if (url) checkAndLaunch(url, true);
+      });
+
+      changeUrlBtn.addEventListener("click", () => {
+        connectingPanel.classList.add("hidden");
+        setupPanel.classList.remove("hidden");
+        statusBox.style.display = "none";
+      });
+
+      testBtn.addEventListener("click", async () => {
+        const url = normalizeUrl(input.value);
+        if (!url) return showStatus("Enter a valid URL first.", true);
+        try {
+          const res = await fetch(url + "/api/health");
+          const json = await res.json();
+          showStatus(
+            "Connected! DB: " +
+              (json?.database?.status || "unknown") +
+              " • AI: " +
+              (json?.ai?.providerName || "ready"),
+            false
+          );
+        } catch {
+          showStatus("Health check failed for " + url, true);
+        }
+      });
+    </script>
+  </body>
+</html>

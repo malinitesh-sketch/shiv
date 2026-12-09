@@ -15,39 +15,39 @@ export async function POST(req: NextRequest) {
     const isSunday = dayName === "Sunday";
     const offlineMissions = isSunday
       ? [
-          {
-            title: "Sunday Deep Work: DSA in Java (Linked List & HashMap)",
-            category: "dsa",
-            priority: "high" as const,
-            estimatedMinutes: 90,
-          },
-          {
-            title: "CodeChef Practice & Weekly Gap Review",
-            category: "codechef",
-            priority: "medium" as const,
-            estimatedMinutes: 60,
-          },
-          {
-            title: "Python / FastAPI Creative Lab Sprint",
-            category: "python",
-            priority: "medium" as const,
-            estimatedMinutes: 60,
-          },
-        ]
+        {
+          title: "Sunday Deep Work: DSA in Java (Linked List & HashMap)",
+          category: "dsa",
+          priority: "high" as const,
+          estimatedMinutes: 90,
+        },
+        {
+          title: "CodeChef Practice & Weekly Gap Review",
+          category: "codechef",
+          priority: "medium" as const,
+          estimatedMinutes: 60,
+        },
+        {
+          title: "Python / FastAPI Creative Lab Sprint",
+          category: "python",
+          priority: "medium" as const,
+          estimatedMinutes: 60,
+        },
+      ]
       : [
-          {
-            title: "DSA in Java: Linked Lists implementation & 2 practice problems",
-            category: "dsa",
-            priority: "high" as const,
-            estimatedMinutes: 60,
-          },
-          {
-            title: "4CSE4 College Revision: DAA & DBMS core concepts",
-            category: "college",
-            priority: "medium" as const,
-            estimatedMinutes: 45,
-          },
-        ];
+        {
+          title: "DSA in Java: Linked Lists implementation & 2 practice problems",
+          category: "dsa",
+          priority: "high" as const,
+          estimatedMinutes: 60,
+        },
+        {
+          title: "4CSE4 College Revision: DAA & DBMS core concepts",
+          category: "college",
+          priority: "medium" as const,
+          estimatedMinutes: 45,
+        },
+      ];
 
     return NextResponse.json({
       offlineMode: true,

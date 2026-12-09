@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { CapacitorBridge } from "@/components/CapacitorBridge";
 
 export const metadata: Metadata = {
   title: "SHIV — Personal AI Study & Productivity OS",
@@ -29,7 +30,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
       <body className="min-h-screen antialiased">
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          <CapacitorBridge />
+          {children}
+        </ThemeProvider>
       </body>
     </html>
   );

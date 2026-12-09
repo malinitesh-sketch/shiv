@@ -1,25 +1,18 @@
 # SHIV — Implementation Progress Tracker
 
 ## Current Status
-- **Active Phase**: `DATABASE_OPTIONAL` Resilient Startup & Offline Task CRUD Completed & Verified
-- **TypeScript (`npm run typecheck`)**: Passing (0 errors)
-- **Vitest Suite (`npm test`)**: Passing (**17/17 tests** in `tests/shiv.test.ts`)
-- **Production Build (`npm run build`)**: Passing (Next.js 15.5.29 compiled and generated all **44 routes**)
-- **Live `http://localhost:3000` Offline Verification**: Passing (`SERVER_READY: True`, `HOME_PAGE_HTTP: 200`, `DASHBOARD_HTTP: 200`, `TASKS_HTTP: 200`, `AI_STATUS_HTTP: 200`, `DB_STATUS: OFFLINE MODE`, `STATE: OLLAMA CONNECTED`)
+- **Production Readiness & Android APK**: Codebase, Vercel config (`vercel.json`), cloud-safe AI routing, WebView cookie persistence, and `app-debug.apk` built & verified (`npm run typecheck`, 17/17 Vitest tests, `next build` all 44 routes, `gradlew.bat assembleDebug`).
+- **Live Cloud Hosting & MongoDB Verification**: Blocked on missing hosting login (`vercel login` / `railway login` / `flyctl auth login`) and MongoDB Atlas credentials (`bad auth : authentication failed` on `cluster0.yjnd48z.mongodb.net`).
 
 ## Phase Checklist
-- [x] **Phases 0–12**: Foundation, responsive dashboard, 21 MongoDB models, tasks/college/DSA/CodeChef/Python/Java, Drop Zone, AI Agent, Planner/Rescheduler, Bus/Focus/Exam/Sunday modes, Creative Lab, Tech Radar, Web Push, Device Pairing
-- [x] **Phase 13**: Three-layer Hybrid AI Provider Architecture (`AIProviderManager`), Layer 1 Offline Rule Engine, Layer 2 Private Ollama client, Layer 3 Optional Gemini multimodal Drop Zone, real 4CSE4 timetable & AY 2026-27 Academic Calendar seed
-- [x] **Phase 14 (`DATABASE_OPTIONAL` Mode)**:
-  - Non-crashing `tryConnectDB()` with 15s negative cooldown and `DATABASE_OPTIONAL` flag
-  - HMAC-SHA256 signed `HttpOnly` offline session fallback (`shiv_local_session`)
-  - Shared 4CSE4 academic baseline (`src/lib/db/academicDefaults.ts`)
-  - Full offline IndexedDB CRUD (`createTaskSmart`, `updateTaskSmart`, `deleteTaskSmart`) + `sync_queue` (`create_task`, `update_task`, `delete_task`, `ai_command`)
-  - Real-time `DATABASE CONNECTED` / `OFFLINE MODE` / `SYNC PENDING` badges on `AppShell`, Dashboard, Tasks, and `AIStatusWidget`
-  - Graceful DB-optional API responses across all GET routes
+- [x] **Phases 0–12**: Core SHIV platform, 21 Mongoose models, zero-login device pairing, Drop Zone, AI Agent, Planner, DSA/CodeChef/Python/Java trackers, modes, labs, Web Push
+- [x] **Phase 13**: Three-layer Hybrid AI Provider Architecture + verified 4CSE4 timetable & AY 2026-27 Academic Calendar
+- [x] **Resilient `DATABASE_OPTIONAL` Mode**: Offline IndexedDB CRUD, HMAC local session, `DATABASE CONNECTED` / `OFFLINE MODE` / `SYNC PENDING` badges
+- [x] **Android Capacitor APK (`com.shiv.study`)**: Adaptive icon, splash screen, hardware back navigation, status bar, HTTPS network security config, WebView cookie persistence, auto-connect launcher
+- [x] **Production Backend Preparation**: `vercel.json` cron schedule, `GET`/`POST` `/api/cron/notifications`, cloud-safe Ollama loopback bypass (`isCloudHostedServer()`), `/api/health` CORS
+- [ ] **Live Cloud Deployment & `CAPACITOR_SERVER_URL` Bake**: Waiting on `vercel login` (or Railway/Fly auth) + valid MongoDB Atlas DB credentials so `CAPACITOR_SERVER_URL` can be set to the verified live HTTPS URL and tested end-to-end on OPPO F29
 
-## Observed Runtime Status
-- **MongoDB Atlas**: Currently unreachable from this environment (`OFFLINE MODE` active automatically); app launches and functions cleanly via IndexedDB + 4CSE4 defaults and queues local changes for sync when Atlas is allowlisted/reachable.
-- **Layer 1 (Offline Rule Engine)**: Active and verified.
-- **Layer 2 (Local Ollama)**: Live check on `http://localhost:3000/api/ai/status` reported **`OLLAMA CONNECTED`**.
-- **Layer 3 (Gemini Cloud AI)**: Configured in `.env.local` (`gemini-3-flash-preview`).
+## Observed Verification Status
+- **TypeScript / Tests / Build**: `npm run typecheck` (0 errors), `npm test` (17/17 passed), `npm run build` (44 routes compiled), `gradlew.bat assembleDebug` (BUILD SUCCESSFUL).
+- **MongoDB Atlas (`.env.local`)**: `cluster0.yjnd48z.mongodb.net` completes TLS handshake and returns `bad auth : authentication failed` (`atlas-credentials.env` `nitesh.00zabjw.mongodb.net` returns IP allowlist/TLS rejection).
+- **Hosting CLIs**: `vercel`, `railway`, and `flyctl` are installed locally, none are authenticated (`No existing credentials found`).
