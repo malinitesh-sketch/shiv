@@ -1,6 +1,4 @@
 import mongoose from "mongoose";
-import fs from "node:fs";
-import path from "node:path";
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -23,37 +21,39 @@ const cached: MongooseCache = global._shivMongooseCache ?? {
 global._shivMongooseCache = cached;
 
 const FAILURE_COOLDOWN_MS = 15_000;
+const MONGODB_URI_MISSING = "MONGODB_URI is not configured in server environment.";
+const MONGODB_URI_INVALID = "MONGODB_URI must use the mongodb:// or mongodb+srv:// scheme.";
 
-function readEnvFallback(key: string): string | undefined {
-  if (process.env[key]) return process.env[key];
-  const candidates = ["atlas-credentials.env", ".env.local", ".env"];
-  for (const filename of candidates) {
-    const filePath = path.join(process.cwd(), filename);
-    if (!fs.existsSync(filePath)) continue;
-    const raw = fs.readFileSync(filePath, "utf8");
-    for (const line of raw.split(/\r?\n/)) {
-      const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith("#")) continue;
-      const eq = trimmed.indexOf("=");
-      if (eq === -1) continue;
-      const k = trimmed.slice(0, eq).trim();
-      if (k !== key) continue;
-      let val = trimmed.slice(eq + 1).trim();
-      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-        val = val.slice(1, -1);
-      }
-      return val;
-    }
+function getSafeConnectionError(err: unknown): string {
+  if (!(err instanceof Error)) return "MongoDB connection failed.";
+  if (err.message === MONGODB_URI_MISSING || err.message === MONGODB_URI_INVALID) {
+    return err.message;
   }
-  return undefined;
+  if (
+    /^MongoDB (?:authentication failed|connection or network failed|connection failed)(?: \(code \d+\))?\.$/.test(
+      err.message,
+    )
+  ) {
+    return err.message;
+  }
+
+  const rawCode = "code" in err ? err.code : undefined;
+  const code = typeof rawCode === "number" ? ` (code ${rawCode})` : "";
+
+  if (/authentication failed|bad auth/i.test(err.message)) {
+    return `MongoDB authentication failed${code}.`;
+  }
+  if (
+    err.name === "MongooseServerSelectionError" ||
+    /ENOTFOUND|ECONN|ETIMEDOUT|server selection|timed out|TLS/i.test(err.message)
+  ) {
+    return `MongoDB connection or network failed${code}.`;
+  }
+  return `MongoDB connection failed${code}.`;
 }
 
 export function isDatabaseOptional(): boolean {
-  const raw = readEnvFallback("DATABASE_OPTIONAL");
-  if (raw !== undefined) {
-    return raw.toLowerCase() !== "false";
-  }
-  return true;
+  return process.env.DATABASE_OPTIONAL?.trim().toLowerCase() !== "false";
 }
 
 export async function connectDB(): Promise<typeof mongoose> {
@@ -61,12 +61,16 @@ export async function connectDB(): Promise<typeof mongoose> {
     return cached.conn;
   }
 
-  const uri = readEnvFallback("MONGODB_URI");
+  const uri = process.env.MONGODB_URI?.trim();
   if (!uri) {
-    throw new Error("MONGODB_URI is not configured in server environment.");
+    throw new Error(MONGODB_URI_MISSING);
   }
 
-  const dbName = process.env.MONGODB_DB_NAME || "shiv";
+  if (!/^mongodb(?:\+srv)?:\/\//i.test(uri)) {
+    throw new Error(MONGODB_URI_INVALID);
+  }
+
+  const dbName = process.env.MONGODB_DB_NAME?.trim() || "shiv";
 
   if (!cached.promise) {
     cached.promise = mongoose
@@ -82,11 +86,11 @@ export async function connectDB(): Promise<typeof mongoose> {
         cached.lastError = null;
         return conn;
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         cached.promise = null;
         cached.lastFailureAt = Date.now();
-        cached.lastError = err instanceof Error ? err.message : "Database connection failed";
-        throw err;
+        cached.lastError = getSafeConnectionError(err);
+        throw new Error(cached.lastError);
       });
   }
 
@@ -132,12 +136,11 @@ export async function tryConnectDB(forceRetry = false): Promise<DBConnectionProb
       statusLabel: "DATABASE CONNECTED",
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "MongoDB unreachable";
     return {
       connected: false,
       optionalMode,
       statusLabel: "OFFLINE MODE",
-      error: message,
+      error: getSafeConnectionError(err),
     };
   }
 }

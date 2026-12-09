@@ -28,7 +28,19 @@
 2. **Layer 2 — Local Ollama AI (`ollama.ts`)**: Private local/LAN Ollama client (`OLLAMA_BASE_URL`, `OLLAMA_MODEL=qwen2.5:7b`) for laptop usage; when running in cloud hosting (`isCloudHostedServer()`), loopback `localhost` Ollama checks are safely bypassed so remote OPPO F29 requests route immediately to Layer 3 Gemini or Layer 1.
 3. **Layer 3 — Optional Gemini Cloud AI (`gemini.ts`)**: Server-side multimodal Gemini integration (`gemini-3-flash-preview`) for screenshot/image/PDF Drop Zone extraction and remote Android AI reasoning.
 
-## Production Hosting & Android Capacitor App (`com.shiv.study`)
-- **Production Config**: `vercel.json` schedules `/api/cron/notifications` (`GET` & `POST` supported); `next.config.ts` provides `/api/health` CORS headers.
-- **Android APK (`com.shiv.study` / `SHIV`)**: `capacitor.config.ts` supports `CAPACITOR_SERVER_URL` for direct launch into the hosted HTTPS backend, with `capacitor-shell/index.html` providing auto-reconnect, friendly connection errors, and one-time fallback setup. `MainActivity.java` flushes `CookieManager` on pause for persistent `HttpOnly` sessions.
-- **Debug APK**: `D:\shiv\android\app\build\outputs\apk\debug\app-debug.apk`.
+## Resilient `DATABASE_OPTIONAL` Startup Mode (Phase 14)
+- `DATABASE_OPTIONAL=true` (default in `.env.local` / `.env.example`) allows SHIV to launch and operate cleanly at `http://localhost:3000` even when MongoDB Atlas is completely unreachable.
+- `tryConnectDB()` uses fast 3.5s timeouts + a 15s failure cooldown so offline startup never hangs.
+- Authenticated local/offline sessions use HMAC-SHA256 signed `HttpOnly` cookies (`shiv_local_session`) without disabling security or exposing credentials.
+- IndexedDB (`shiv_offline_db` v2: `local_tasks`, `sync_queue`, `kv_cache`) supports offline task creation, completion, editing, deletion, dashboard snapshot caching, and queued background sync via `/api/sync`.
+- UI surfaces real-time database status badges: `DATABASE CONNECTED`, `OFFLINE MODE`, and `SYNC PENDING`.
+
+## Production Deployment Diagnostic (2026-12-09)
+- Production URL: `https://shivai-red.vercel.app`; Vercel project: `shivai`.
+- Vercel lists production variables named `MONGODB_URI` and `MONGODB_DB_NAME`, but the securely pulled URI is empty after removing its quotes; `SHIV_MASTER_PAIRING_SECRET` is absent from the production variable list. The deployed `/api/health` reports MongoDB disconnected and `MONGODB_URI` missing.
+- Current GET requests to `/api/dashboard`, `/api/settings`, and `/api/tasks`, and POST `/api/planner/daily`, return HTTP 503 because the database is unavailable. GET `/api/auth/session` returns HTTP 200 with `authorized: false` and `needsInitialSetup: true`.
+- POST `/api/auth/pair` in bootstrap mode without a master secret returns HTTP 403 while MongoDB is offline. This is the existing production security check, not an authentication bypass or a route failure. A GET to that route returns 405 because pairing is POST-only.
+- Vercel log searches for HTTP 500 and error-level entries over the last 24 hours returned no logs. The previously reported dashboard HTTP 500 was not reproduced; the currently observed response is 503, and its reported historical cause is unverified.
+- `src/lib/db/connect.ts` uses process environment variables as the single source of truth; Next.js loads local `.env.local`, while Vercel injects production variables. Database errors exposed to API clients are sanitized and never include the URI.
+- This checkout has no `capacitor.config.ts` or Android project, so it cannot configure or build the Android production app.
+- Do not deploy until the Atlas URI has a non-empty valid value, a strong `SHIV_MASTER_PAIRING_SECRET` is present, and database connectivity is verified. Keep `MONGODB_URI` and all secrets out of client code and Git.
