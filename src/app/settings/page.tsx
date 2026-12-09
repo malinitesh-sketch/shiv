@@ -285,16 +285,39 @@ export default function SettingsPage() {
             </Card>
 
             <Card className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-semibold">Notifications &amp; Web Push</h2>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button type="button" size="sm" onClick={enableWebPush}>
                     <BellRing className="h-3.5 w-3.5" /> Enable Push
                   </Button>
                   <Button type="button" size="sm" variant="secondary" onClick={sendTestPush}>
                     Test Push
                   </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => window.dispatchEvent(new CustomEvent("shiv:open-sticky"))}
+                  >
+                    Open Sticky Note
+                  </Button>
                 </div>
+              </div>
+              <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-3 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                <strong>Floating Sticky Companion Permissions &amp; Platform Notes:</strong>
+                <ul className="mt-1 list-disc pl-4 space-y-0.5">
+                  <li>
+                    <strong>Desktop (Chrome / Edge):</strong> Use <em>Pin Float</em> inside the sticky note for an
+                    always-on-top Picture-in-Picture mini window while working.
+                  </li>
+                  <li>
+                    <strong>Android (OPPO F29):</strong> SHIV does not silently request intrusive{" "}
+                    <code>SYSTEM_ALERT_WINDOW</code> overlay permissions. Use <em>Notify</em> in the sticky widget for a
+                    persistent notification-shade summary via <code>POST_NOTIFICATIONS</code>, or keep the in-app
+                    floating companion active (resets cleanly every night at midnight IST without deleting history).
+                  </li>
+                </ul>
               </div>
               <div className="grid gap-2.5 text-xs">
                 {Object.entries(settings.notificationPrefs).map(([key, val]) => (

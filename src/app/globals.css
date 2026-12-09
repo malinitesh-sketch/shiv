@@ -32,27 +32,42 @@
   --danger: #ef4444;
 }
 
-html,
-body {
+/* Fix mobile 1-finger vertical touch scrolling: use overflow-x: clip (not hidden)
+   so body never turns into a separate locked scroll container in Android WebView/Chrome. */
+html {
   background-color: var(--bg);
   color: var(--text-primary);
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
-  max-width: 100vw;
-  overscroll-behavior-y: contain;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
+  touch-action: pan-y pinch-zoom;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100dvh;
+  background-color: var(--bg);
+  color: var(--text-primary);
+  overflow-x: clip;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y pinch-zoom;
 }
 
 * {
   border-color: var(--border);
 }
 
+/* Keep interactive taps instant without blocking 1-finger scroll pan-y */
 button,
-a,
-input,
-select,
-textarea {
+a {
   touch-action: manipulation;
+}
+
+.touch-scroll-y {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 
 /* Custom sleek scrollbars */
@@ -85,8 +100,55 @@ textarea {
   animation: shivFadeUp 0.18s ease-out both;
 }
 
+/* SHIV Monkey Companion Animations */
+@keyframes monkeyIdle {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-3px) scale(1.015); }
+}
+@keyframes monkeyWelcome {
+  0% { transform: scale(0.9) translateY(6px); }
+  55% { transform: scale(1.05) translateY(-4px); }
+  100% { transform: scale(1) translateY(0px); }
+}
+@keyframes monkeyTalk {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  25% { transform: translateY(-2px) rotate(-1.6deg) scale(1.02); }
+  75% { transform: translateY(-1px) rotate(1.6deg) scale(1.02); }
+}
+@keyframes monkeyThink {
+  0%, 100% { transform: rotate(-2deg) translateY(0px); }
+  50% { transform: rotate(2deg) translateY(-3px); }
+}
+@keyframes monkeyListen {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.04) rotate(-2deg); }
+}
+@keyframes monkeyHappy {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  35% { transform: translateY(-7px) scale(1.07) rotate(-2deg); }
+  65% { transform: translateY(-3px) scale(1.04) rotate(2deg); }
+}
+@keyframes monkeyWork {
+  0%, 100% { transform: translateX(0px) translateY(0px); }
+  50% { transform: translateX(2px) translateY(-2px); }
+}
+@keyframes monkeySleep {
+  0%, 100% { transform: translateY(0px) scaleY(1); opacity: 0.92; }
+  50% { transform: translateY(2px) scaleY(0.97); opacity: 0.85; }
+}
+
+.monkey-anim-idle { animation: monkeyIdle 3.2s ease-in-out infinite; }
+.monkey-anim-welcome { animation: monkeyWelcome 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards, monkeyIdle 3.2s ease-in-out 0.8s infinite; }
+.monkey-anim-talking { animation: monkeyTalk 0.55s ease-in-out infinite; }
+.monkey-anim-thinking { animation: monkeyThink 1.8s ease-in-out infinite; }
+.monkey-anim-listening { animation: monkeyListen 1.1s ease-in-out infinite; }
+.monkey-anim-happy,
+.monkey-anim-completed { animation: monkeyHappy 0.9s ease-in-out 2, monkeyIdle 3s ease-in-out 1.8s infinite; }
+.monkey-anim-working { animation: monkeyWork 1.4s ease-in-out infinite; }
+.monkey-anim-sleeping { animation: monkeySleep 3.8s ease-in-out infinite; }
+
 @media (max-width: 768px) {
   .safe-bottom {
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.25rem);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem);
   }
 }

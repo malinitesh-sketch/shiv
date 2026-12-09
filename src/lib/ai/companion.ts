@@ -186,8 +186,8 @@ export function shouldExecuteAutonomousTool(rawMessage: string): {
       lower
     );
   const hasExplicitCreateVerb =
-    /\b(add|create|schedule|make|put|set|banav|umero|karo|rakhje|karje)\b/i.test(lower) ||
-    /(?:રાખજે|ઉમેરો|કરજે|બનાવ)/.test(clean);
+    /\b(add|create|schedule|make|put|set|banav|umero|karo|rakhje|karje|karvanu|karvu)\b/i.test(lower) ||
+    /(?:રાખજે|ઉમેરો|કરજે|બનાવ|કરવાનું)/.test(clean);
 
   if (isQuestion && !hasExplicitCreateVerb) {
     return { shouldRunTool: false };
@@ -516,6 +516,7 @@ function buildOfflineConversationalReply(
   toolResult?: AgentExecutionResponse | null,
   offlineMode = false
 ): string {
+  const lower = userMessage.toLowerCase();
   if (toolResult) {
     if (toolResult.requiresConfirmation) {
       return language === "Hinglish"
@@ -527,10 +528,21 @@ function buildOfflineConversationalReply(
     if (toolResult.status === "failed") {
       return `Oops Nitesh — that didn't go through: ${toolResult.message}`;
     }
-    return `Done, Nitesh! ${toolResult.message} Let's keep the momentum rolling!`;
+    if (/\b(no tasks? completed|nothing completed|nathi thayu|nahi hua)\b/i.test(lower)) {
+      const pendingArr = Array.isArray(toolResult.data) ? toolResult.data : [];
+      return pendingArr.length > 0
+        ? `No worries, Nitesh! You still have ${pendingArr.length} pending task(s). Let's move the important ones forward — say "Move unfinished tasks to tomorrow" whenever ready.`
+        : "No worries, Nitesh! Let's review what's pending and move the important tasks forward cleanly.";
+    }
+    if (toolResult.toolName === "createTask" && language === "Gujarati" && /\bdsa\b/i.test(lower)) {
+      return `Done, Nitesh! ${toolResult.message} Tu Linked List thi start karje — jo vadhare questions add karva hoy toh bas bol de!`;
+    }
+    if (toolResult.toolName === "createTask" && /\b(leetcode|lc)\b/i.test(lower)) {
+      return `Done, Nitesh! ${toolResult.message} Let's crush them cleanly.`;
+    }
+    return `Done, Nitesh! ${toolResult.message} Let's keep it going!`;
   }
 
-  const lower = userMessage.toLowerCase();
   const hasPriorAssistant = context.recentMessages.some((m) => m.role === "assistant");
 
   if (

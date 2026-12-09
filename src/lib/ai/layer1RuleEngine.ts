@@ -10,7 +10,7 @@ export function detectLanguage(text: string): SupportedLanguage {
   if (/[\u0A80-\u0AFF]/.test(text)) return "Gujarati";
   const lower = text.toLowerCase();
   const gujRoman =
-    /\b(kale|aaje|karyu|karvu|samjhatu|nathi|banav|badha|sudhi|nu|na|ni|mane|mare|aavdtu|rakhje|karje)\b/;
+    /\b(kale|aaje|karyu|karvu|karvanu|chhe|che|samjhatu|nathi|thayu|banav|badha|sudhi|nu|na|ni|mane|mare|maru|aavdtu|rakhje|karje|dau|kari)\b/;
   const hinRoman = /\b(kal|aaj|karo|kiya|nahi|samajh|mujhe|saare|tak|hai|mein|karna|shift)\b/;
   const hasGuj = gujRoman.test(lower);
   const hasHin = hinRoman.test(lower);
@@ -156,6 +156,20 @@ export function parseLayer1Offline(rawInstruction: string): ParsedIntent {
     };
   }
 
+  // 2a. Empathetic pending review when user says "today no tasks completed" / "nothing completed"
+  if (
+    /\b(no tasks? completed|nothing completed|none completed|didn.?t complete|couldn.?t complete|0 tasks? done|zero tasks|nathi thayu|nathi karyu|nahi hua|nahi kiya)\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      ...baseMeta,
+      toolName: "getPendingTasks",
+      args: { reason: "no_tasks_completed" },
+      explanation: "Review pending tasks so important ones can move forward.",
+    };
+  }
+
   // 2b. Read tasks / pending tasks / daily plan / progress / schedule suggestions / reminders
   if (/\b(remind me|reminder|set a reminder|યાદ અપાવજે)\b/i.test(lower)) {
     const targetDate = resolveRelativeDate(instruction, 0);
@@ -248,6 +262,42 @@ export function parseLayer1Offline(rawInstruction: string): ParsedIntent {
       toolName: "analyzeProductivity",
       args: {},
       explanation: "Analyze recent study sessions, learning gaps, and pending workload.",
+    };
+  }
+
+  // 4b. Batch LeetCode practice questions (e.g. "Add 5 LeetCode questions for tomorrow")
+  const lcBatchMatch = lower.match(
+    /\b(one|two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+(?:more\s+)?(?:leetcode|lc)\s+(?:questions?|problems?|qs)\b/i
+  );
+  if (lcBatchMatch) {
+    const wordMap: Record<string, number> = {
+      one: 1,
+      two: 2,
+      three: 3,
+      four: 4,
+      five: 5,
+      six: 6,
+      seven: 7,
+      eight: 8,
+      nine: 9,
+      ten: 10,
+    };
+    const rawNum = lcBatchMatch[1].toLowerCase();
+    const batchCount = Math.min(10, Math.max(1, wordMap[rawNum] || Number(rawNum) || 1));
+    const scheduledDate = resolveRelativeDate(instruction, 0);
+    return {
+      ...baseMeta,
+      toolName: "createTask",
+      args: {
+        title: "LeetCode Practice Question",
+        category: "leetcode",
+        subjectCode: "",
+        scheduledDate,
+        priority: "medium",
+        estimatedMinutes: 25,
+        batchCount,
+      },
+      explanation: `Add ${batchCount} LeetCode practice task(s) to ${scheduledDate}.`,
     };
   }
 
@@ -442,29 +492,36 @@ export function parseLayer1Offline(rawInstruction: string): ParsedIntent {
     };
   }
 
-  // 14. Default: Create Task (supports English, Gujarati Unicode like "કાલે DAA નું revision રાખજે.", Roman Gujarati, Hinglish)
+  // 14. Default: Create Task (supports English, Gujarati Unicode like "કાલે DAA નું revision રાખજે.", Roman Gujarati like "Shiv, kale mare DSA karvanu chhe.", Hinglish)
   const scheduledDate = resolveRelativeDate(instruction, 0);
   const category = detectCategory(instruction);
   const cleanedTitle = instruction
+    .replace(/^(?:hey\s+)?shiv[\s,:-]+/i, "")
     .replace(/^(tomorrow|today|kale|kal|aaj|aaje)\s+/i, "")
     .replace(/^(કાલે|આજે)\s+/u, "")
+    .replace(/\b(mare|mane|karvanu\s+(?:chhe|che)|karvu\s+(?:chhe|che)|karna\s+hai)\b/gi, " ")
     .replace(/^(add|create|make|banav|umero|karo)\s+/i, "")
     .replace(/\s+(add karo|add kar|banav|umero|rakhje|karje)$/i, "")
     .replace(/\s*(રાખજે|ઉમેરો|કરજે)[.।]?$/u, "")
     .replace(/\s*(નું|નો|ની)\s+/gu, " ")
+    .replace(/\s+/g, " ")
+    .replace(/^[.,!?\s]+|[.,!?\s]+$/g, "")
     .trim();
+
+  const finalTitle =
+    cleanedTitle.toUpperCase() === "DSA" ? "DSA Practice (Linked List starter)" : cleanedTitle || instruction.slice(0, 90);
 
   return {
     ...baseMeta,
     toolName: "createTask",
     args: {
-      title: cleanedTitle || instruction.slice(0, 90),
+      title: finalTitle,
       category,
       subjectCode: subjectCode ?? "",
       scheduledDate,
       priority: /\burgent|important|exam|assignment\b/i.test(lower) ? "high" : "medium",
       estimatedMinutes: 45,
     },
-    explanation: `Create ${category} task "${cleanedTitle || instruction}" for ${scheduledDate}.`,
+    explanation: `Create ${category} task "${finalTitle}" for ${scheduledDate}.`,
   };
 }

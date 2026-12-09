@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { AIStatusWidget } from "@/components/AIStatusWidget";
+import { ShivMonkey, type MonkeyState } from "@/components/ShivMonkey";
 import { Badge, Button, Card, DashboardSkeleton, ProgressBar } from "@/components/ui";
 import { getClientCache, setClientCache } from "@/lib/client/dataCache";
 import { buildOfflineDashboardFallback } from "@/lib/db/academicDefaults";
@@ -121,6 +122,7 @@ export default function DashboardPage() {
   const [aiInput, setAiInput] = useState("");
   const [aiReply, setAiReply] = useState<{ message: string; actionLogId?: string; requiresConfirmation?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [justCompleted, setJustCompleted] = useState(false);
 
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
 
@@ -208,6 +210,10 @@ export default function DashboardPage() {
   }, [loadDashboard]);
 
   const handleToggleTask = async (taskId: string, currentStatus: string) => {
+    if (currentStatus !== "completed") {
+      setJustCompleted(true);
+      setTimeout(() => setJustCompleted(false), 3000);
+    }
     await updateTaskSmart(taskId, {
       status: currentStatus === "completed" ? "pending" : "completed",
     });
@@ -381,44 +387,65 @@ export default function DashboardPage() {
         <DashboardSkeleton />
       ) : (
         <div className="space-y-4 sm:space-y-6">
-          {/* Header Greeting + Daily Progress */}
+          {/* Header Greeting + Animated SHIV Monkey + Daily Progress */}
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
-                <Calendar className="h-3.5 w-3.5" />
-                <span>{data.displayDate}</span>
-                <span>•</span>
-                <span>Div {data.settings?.division || "4CSE4"}</span>
-                {data.settings?.examModeEnabled && <Badge variant="warning">Exam Mode Active</Badge>}
-                <Badge
-                  variant={
-                    pendingSyncCount > 0
-                      ? "warning"
-                      : data.databaseAvailable
-                        ? "success"
-                        : "accent"
+            <div className="flex items-center gap-3.5">
+              <Link href="/ai" className="shrink-0" title="Talk to SHIV">
+                <ShivMonkey
+                  size="md"
+                  state={
+                    (justCompleted || (data.dailyProgress.totalToday > 0 && data.dailyProgress.percent === 100)
+                      ? "completed"
+                      : data.dailyProgress.overdueCount > 0
+                        ? "working"
+                        : "welcome") as MonkeyState
                   }
-                >
-                  {pendingSyncCount > 0
-                    ? `SYNC PENDING (${pendingSyncCount})`
-                    : data.databaseAvailable
-                      ? "DATABASE CONNECTED"
-                      : "OFFLINE MODE"}
-                </Badge>
+                />
+              </Link>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                  <Calendar className="h-3.5 w-3.5" />
+                  <span>{data.displayDate}</span>
+                  <span>•</span>
+                  <span>Div {data.settings?.division || "4CSE4"}</span>
+                  {data.settings?.examModeEnabled && <Badge variant="warning">Exam Mode Active</Badge>}
+                  <Badge
+                    variant={
+                      pendingSyncCount > 0
+                        ? "warning"
+                        : data.databaseAvailable
+                          ? "success"
+                          : "accent"
+                    }
+                  >
+                    {pendingSyncCount > 0
+                      ? `SYNC PENDING (${pendingSyncCount})`
+                      : data.databaseAvailable
+                        ? "DATABASE CONNECTED"
+                        : "OFFLINE MODE"}
+                  </Badge>
+                </div>
+                <h1 className="mt-1 text-xl sm:text-2xl font-bold tracking-tight">
+                  {data.greeting},{" "}
+                  {data.settings?.ownerName &&
+                    data.settings.ownerName !== "Shiv Owner" &&
+                    data.settings.ownerName !== "Shiv"
+                    ? data.settings.ownerName
+                    : "Nitesh"}
+                </h1>
               </div>
-              <h1 className="mt-1 text-xl sm:text-2xl font-bold tracking-tight">
-                {data.greeting},{" "}
-                {data.settings?.ownerName &&
-                data.settings.ownerName !== "Shiv Owner" &&
-                data.settings.ownerName !== "Shiv"
-                  ? data.settings.ownerName
-                  : "Nitesh"}
-              </h1>
             </div>
 
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={handleGeneratePlan} disabled={busy}>
                 <Sparkles className="h-3.5 w-3.5" /> Generate Today&apos;s Missions
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => window.dispatchEvent(new CustomEvent("shiv:open-sticky"))}
+              >
+                Sticky Note
               </Button>
               {data.dailyProgress.overdueCount > 0 && (
                 <Button size="sm" variant="secondary" onClick={handleReschedule} disabled={busy}>

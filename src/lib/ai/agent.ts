@@ -30,6 +30,7 @@ const createTaskSchema = z.object({
   scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).default(() => getISTDateString(0)),
   dueDate: z.string().optional(),
   estimatedMinutes: z.number().min(5).max(360).default(45),
+  batchCount: z.number().int().min(1).max(10).optional().default(1),
 });
 
 const updateTaskSchema = z.object({
@@ -332,8 +333,43 @@ async function executeValidatedTool(
   switch (toolName) {
     case "createTask": {
       const parsed = createTaskSchema.parse(args);
+      const { batchCount, ...taskFields } = parsed;
+      if (batchCount > 1) {
+        const docsToCreate = Array.from({ length: batchCount }, (_, i) => ({
+          ...taskFields,
+          title: `${taskFields.title} #${i + 1}`,
+          status: "pending" as const,
+          scope: "daily" as const,
+          source: "ai_agent" as const,
+        }));
+        const createdList = await TaskModel.insertMany(docsToCreate);
+        const log = await AIActionLogModel.create({
+          instruction: intent.explanation,
+          languageDetected,
+          providerUsed,
+          toolName,
+          args: parsed,
+          riskLevel: "low",
+          status: "executed",
+          message: `Added ${createdList.length} ${taskFields.category} tasks ("${taskFields.title}") for ${taskFields.scheduledDate}.`,
+          afterSnapshot: createdList.map((d) => d.toObject()),
+          targetCollection: "tasks",
+          targetId: String(createdList[0]._id),
+        });
+        return {
+          actionLogId: String(log._id),
+          status: "executed",
+          toolName,
+          languageDetected,
+          providerUsed,
+          message: log.message,
+          requiresConfirmation: false,
+          undoable: false,
+          data: createdList,
+        };
+      }
       const created = await TaskModel.create({
-        ...parsed,
+        ...taskFields,
         status: "pending",
         scope: "daily",
         source: "ai_agent",

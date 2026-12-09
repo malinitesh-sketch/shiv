@@ -574,6 +574,44 @@ describe("SHIV Personal AI Companion — Chat, Autonomous Tools, Memory & Securi
     const fallbackDash = buildOfflineDashboardFallback();
     expect(fallbackDash.settings.ownerName).toBe("Nitesh");
 
+    // 6. Casual Gujarati DSA intent creates tomorrow's DSA task & suggests Linked List
+    const gujDsa = parseLayer1Offline("Shiv, kale mare DSA karvanu chhe.");
+    expect(gujDsa.languageDetected).toBe("Gujarati");
+    expect(gujDsa.toolName).toBe("createTask");
+    expect(gujDsa.args.category).toBe("dsa");
+    expect(gujDsa.args.scheduledDate).toBe(getISTDateString(1));
+
+    const gujDsaStream = [];
+    for await (const ev of streamCompanionReply({
+      message: "Shiv, kale mare DSA karvanu chhe.",
+      preference: "offline",
+    })) {
+      gujDsaStream.push(ev);
+    }
+    const gujDsaDone = gujDsaStream.find((e) => e.type === "done");
+    expect(gujDsaDone && gujDsaDone.type === "done" ? gujDsaDone.fullText : "").toContain("Linked List");
+
+    // 7. Batch LeetCode practice questions parse cleanly with count=5
+    const lcBatch = parseLayer1Offline("Add 5 LeetCode questions for tomorrow.");
+    expect(lcBatch.toolName).toBe("createTask");
+    expect(lcBatch.args.category).toBe("leetcode");
+    expect(lcBatch.args.batchCount).toBe(5);
+    expect(lcBatch.args.scheduledDate).toBe(getISTDateString(1));
+
+    // 8. "Today no tasks completed" triggers pending task review (never completeTask!)
+    const noDone = parseLayer1Offline("Today no tasks completed.");
+    expect(noDone.toolName).toBe("getPendingTasks");
+
+    const noDoneStream = [];
+    for await (const ev of streamCompanionReply({
+      message: "Today no tasks completed.",
+      preference: "offline",
+    })) {
+      noDoneStream.push(ev);
+    }
+    const noDoneReply = noDoneStream.find((e) => e.type === "done");
+    expect(noDoneReply && noDoneReply.type === "done" ? noDoneReply.fullText : "").toContain("No worries");
+
     process.env.DATABASE_OPTIONAL = prevOpt;
   });
 });

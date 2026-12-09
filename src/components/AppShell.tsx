@@ -17,12 +17,14 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  StickyNote,
   Sun,
   UploadCloud,
   X,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 import { DeviceGate, type SessionInfo } from "./DeviceGate";
+import { FloatingCompanion } from "./FloatingCompanion";
 import { Badge, DashboardSkeleton } from "./ui";
 import {
   fetchShellSnapshot,
@@ -141,9 +143,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const isFullChat = pathname === "/ai";
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-hidden bg-[var(--bg)] text-[var(--text-primary)]">
+    <div
+      className={cn(
+        "flex w-full overflow-x-clip bg-[var(--bg)] text-[var(--text-primary)]",
+        isFullChat ? "h-[100dvh] overflow-hidden" : "min-h-[100dvh]"
+      )}
+    >
       {/* Desktop Sidebar */}
       <aside
         className={cn(
@@ -207,136 +215,157 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content Column */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b bg-[var(--surface)]/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-          <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-4 md:px-6">
-            <div className="flex min-w-0 items-center gap-2">
-              <Link href="/" className="flex shrink-0 items-center gap-2 md:hidden">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-xs font-bold text-white">
-                  S
-                </div>
-                <span className="text-sm font-bold tracking-tight">SHIV</span>
-              </Link>
-              {examMode && (
-                <Badge variant="warning" className="shrink-0 text-[10px] sm:text-xs">
-                  Exam ON
-                </Badge>
-              )}
-              <Badge
-                variant={
-                  pendingSyncCount > 0
-                    ? "warning"
-                    : session.databaseAvailable
-                      ? "success"
-                      : "accent"
-                }
-                className="truncate text-[10px] sm:text-xs"
-              >
-                {pendingSyncCount > 0 ? (
-                  <>
-                    <span className="sm:hidden">SYNC ({pendingSyncCount})</span>
-                    <span className="hidden sm:inline">SYNC PENDING ({pendingSyncCount})</span>
-                  </>
-                ) : session.databaseAvailable ? (
-                  <>
-                    <span className="sm:hidden">ONLINE</span>
-                    <span className="hidden sm:inline">DATABASE CONNECTED</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="sm:hidden">OFFLINE</span>
-                    <span className="hidden sm:inline">OFFLINE MODE</span>
-                  </>
+      <div className={cn("flex min-w-0 flex-1 flex-col", isFullChat && "h-full min-h-0 overflow-hidden")}>
+        {!isFullChat && (
+          <header className="sticky top-0 z-30 border-b bg-[var(--surface)]/95 pt-[env(safe-area-inset-top)] backdrop-blur">
+            <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-4 md:px-6">
+              <div className="flex min-w-0 items-center gap-2">
+                <Link href="/" className="flex shrink-0 items-center gap-2 md:hidden">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-xs font-bold text-white">
+                    S
+                  </div>
+                  <span className="text-sm font-bold tracking-tight">SHIV</span>
+                </Link>
+                {examMode && (
+                  <Badge variant="warning" className="shrink-0 text-[10px] sm:text-xs">
+                    Exam ON
+                  </Badge>
                 )}
-              </Badge>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-              <Link
-                href="/dropzone"
-                prefetch
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border bg-[var(--surface-elevated)] px-3 py-1.5 text-xs font-medium hover:opacity-90"
-              >
-                <UploadCloud className="h-3.5 w-3.5 text-[var(--accent)]" />
-                Quick Drop
-              </Link>
-              <Link
-                href="/ai"
-                prefetch
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-medium text-[var(--accent)]"
-              >
-                <Bot className="h-3.5 w-3.5" />
-                SHIV AI
-              </Link>
-
-              <div className="relative">
-                <button
-                  onClick={() => setNotifOpen((v) => !v)}
-                  aria-label="Notifications"
-                  className="relative flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]"
+                <Badge
+                  variant={
+                    pendingSyncCount > 0
+                      ? "warning"
+                      : session.databaseAvailable
+                        ? "success"
+                        : "accent"
+                  }
+                  className="truncate text-[10px] sm:text-xs"
                 >
-                  <Bell className="h-4 w-4" />
-                  {unreadCount > 0 && (
-                    <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500" />
+                  {pendingSyncCount > 0 ? (
+                    <>
+                      <span className="sm:hidden">SYNC ({pendingSyncCount})</span>
+                      <span className="hidden sm:inline">SYNC PENDING ({pendingSyncCount})</span>
+                    </>
+                  ) : session.databaseAvailable ? (
+                    <>
+                      <span className="sm:hidden">ONLINE</span>
+                      <span className="hidden sm:inline">DATABASE CONNECTED</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="sm:hidden">OFFLINE</span>
+                      <span className="hidden sm:inline">OFFLINE MODE</span>
+                    </>
                   )}
-                </button>
-
-                {notifOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-40"
-                      onClick={() => setNotifOpen(false)}
-                      aria-hidden="true"
-                    />
-                    <div className="absolute right-0 z-50 mt-2 w-[calc(100vw-1.5rem)] max-w-80 rounded-2xl border bg-[var(--surface)] p-3 shadow-xl">
-                      <div className="mb-2 flex items-center justify-between">
-                        <span className="text-xs font-semibold">Notifications</span>
-                        {unreadCount > 0 && (
-                          <button onClick={markAllRead} className="text-[11px] text-[var(--accent)]">
-                            Mark all read
-                          </button>
-                        )}
-                      </div>
-                      <div className="max-h-72 space-y-2 overflow-y-auto">
-                        {notifications.length === 0 ? (
-                          <p className="py-4 text-center text-xs text-[var(--text-muted)]">
-                            No notifications yet.
-                          </p>
-                        ) : (
-                          notifications.slice(0, 8).map((n) => (
-                            <div
-                              key={n._id}
-                              className={cn(
-                                "rounded-xl border p-2.5 text-xs",
-                                !n.read && "border-[var(--accent)]/40 bg-[var(--accent-soft)]/40"
-                              )}
-                            >
-                              <p className="font-semibold">{n.title}</p>
-                              <p className="mt-0.5 text-[var(--text-secondary)]">{n.body}</p>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  </>
-                )}
+                </Badge>
               </div>
 
-              <button
-                onClick={toggleTheme}
-                aria-label="Toggle theme"
-                className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]"
-              >
-                {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
-        </header>
+              <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+                <Link
+                  href="/dropzone"
+                  prefetch
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border bg-[var(--surface-elevated)] px-3 py-1.5 text-xs font-medium hover:opacity-90"
+                >
+                  <UploadCloud className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  Quick Drop
+                </Link>
+                <Link
+                  href="/ai"
+                  prefetch
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-soft)] px-3 py-1.5 text-xs font-medium text-[var(--accent)]"
+                >
+                  <Bot className="h-3.5 w-3.5" />
+                  SHIV AI
+                </Link>
 
-        <main className="safe-bottom mx-auto w-full max-w-7xl flex-1 p-3 sm:p-4 md:p-6">
+                <div className="relative">
+                  <button
+                    onClick={() => setNotifOpen((v) => !v)}
+                    aria-label="Notifications"
+                    className="relative flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]"
+                  >
+                    <Bell className="h-4 w-4" />
+                    {unreadCount > 0 && (
+                      <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500" />
+                    )}
+                  </button>
+
+                  {notifOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
+                        onClick={() => setNotifOpen(false)}
+                        aria-hidden="true"
+                      />
+                      <div className="absolute right-0 z-50 mt-2 w-[calc(100vw-1.5rem)] max-w-80 rounded-2xl border bg-[var(--surface)] p-3 shadow-xl">
+                        <div className="mb-2 flex items-center justify-between">
+                          <span className="text-xs font-semibold">Notifications</span>
+                          {unreadCount > 0 && (
+                            <button onClick={markAllRead} className="text-[11px] text-[var(--accent)]">
+                              Mark all read
+                            </button>
+                          )}
+                        </div>
+                        <div className="max-h-72 space-y-2 overflow-y-auto">
+                          {notifications.length === 0 ? (
+                            <p className="py-4 text-center text-xs text-[var(--text-muted)]">
+                              No notifications yet.
+                            </p>
+                          ) : (
+                            notifications.slice(0, 8).map((n) => (
+                              <div
+                                key={n._id}
+                                className={cn(
+                                  "rounded-xl border p-2.5 text-xs",
+                                  !n.read && "border-[var(--accent)]/40 bg-[var(--accent-soft)]/40"
+                                )}
+                              >
+                                <p className="font-semibold">{n.title}</p>
+                                <p className="mt-0.5 text-[var(--text-secondary)]">{n.body}</p>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent("shiv:open-sticky"))}
+                  aria-label="Open Sticky Tasks"
+                  title="Sticky Task Companion"
+                  className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-amber-500 hover:bg-[var(--surface-elevated)]"
+                >
+                  <StickyNote className="h-4 w-4" />
+                </button>
+
+                <button
+                  onClick={toggleTheme}
+                  aria-label="Toggle theme"
+                  className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)]"
+                >
+                  {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+          </header>
+        )}
+
+        <main
+          className={cn(
+            isFullChat
+              ? "flex min-h-0 flex-1 flex-col overflow-hidden pb-[calc(env(safe-area-inset-bottom,0px)+3.85rem)] md:pb-0"
+              : "safe-bottom mx-auto w-full max-w-7xl flex-1 p-3 sm:p-4 md:p-6"
+          )}
+        >
           {children}
         </main>
       </div>
+
+      {/* Floating Sticky Companion (hidden inside full-screen AI chat where Monkey is already header companion) */}
+      <FloatingCompanion visible={!isFullChat} />
 
       {/* Mobile Bottom Navigation: Home, AI, Tasks, Drop, More */}
       <nav
