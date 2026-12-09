@@ -1,5 +1,14 @@
 # SHIV — Changelog
 
+## [Unreleased] - 2026-12-09 (Production Deployment Diagnostics)
+### Verified
+- Confirmed the existing Vercel production project `shivai` has no production environment variables; `/api/health` reports `MONGODB_URI` missing and MongoDB disconnected.
+- Confirmed current database-dependent API responses are HTTP 503 and unauthenticated session state requires initial setup.
+- Confirmed bootstrap pairing returns HTTP 403 without the master secret while MongoDB is offline, as required by the existing production security rules.
+- Searched the last 24 hours of Vercel logs: no HTTP 500 or error-level entries were returned. The reported historical dashboard 500 was not reproduced; its cause is not confirmed.
+### Blocked
+- Production Atlas authentication/CRUD, device pairing, authenticated API checks, and Android production URL/APK build remain blocked until valid Atlas credentials and `SHIV_MASTER_PAIRING_SECRET` are configured securely in Vercel. No database or collection was modified.
+
 ## [0.3.0] - 2026-12-09 (`DATABASE_OPTIONAL` Startup & Offline Task CRUD)
 ### Added
 - **Non-Crashing Database Layer** (`src/lib/db/connect.ts`): Added `isDatabaseOptional()`, `tryConnectDB()` (3.5s timeout + 15s offline cooldown), and `resetDBFailureCooldown()` so unreachable MongoDB Atlas never crashes SHIV.

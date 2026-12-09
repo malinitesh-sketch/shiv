@@ -1,5 +1,13 @@
 # SHIV — Implementation Progress Tracker
 
+## Production Incident Status (2026-12-09)
+- **Blocked: Vercel production secrets missing.** The existing `shivai` project has zero production environment variables. `/api/health` confirms `MONGODB_URI` is not configured; no MongoDB authentication or CRUD verification can proceed.
+- **Observed production responses:** `/api/health` GET 200 with database disconnected; `/api/dashboard`, `/api/settings`, `/api/tasks` GET 503; `/api/planner/daily` POST 503; `/api/auth/session` GET 200 but unauthorized and needs initial setup; `/api/auth/pair` bootstrap POST without a secret 403.
+- **Pairing diagnosis:** The 403 is expected under the current security rules: production host is not local, MongoDB is offline, and offline pairing requires the configured master pairing secret. No authentication bypass was made.
+- **Dashboard 500:** Not reproduced during this check. Vercel returned no HTTP 500 or error-level logs for the last 24 hours; current unauthenticated dashboard GET is 503 because `MONGODB_URI` is absent. The historical 500 cause remains unverified.
+- **Android:** Production APIs and authenticated sessions are not ready, so no production URL was baked into an APK and no new APK was built.
+- **Required before resuming:** Add the valid Atlas URI for database `shiv` and a strong `SHIV_MASTER_PAIRING_SECRET` using Vercel's secure production environment-variable UI/CLI. Do not send secrets in chat or commit them. Then redeploy and repeat live connection, pairing, API, and APK checks.
+
 ## Current Status
 - **Active Phase**: `DATABASE_OPTIONAL` Resilient Startup & Offline Task CRUD Completed & Verified
 - **TypeScript (`npm run typecheck`)**: Passing (0 errors)

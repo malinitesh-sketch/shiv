@@ -34,3 +34,11 @@
 - Authenticated local/offline sessions use HMAC-SHA256 signed `HttpOnly` cookies (`shiv_local_session`) without disabling security or exposing credentials.
 - IndexedDB (`shiv_offline_db` v2: `local_tasks`, `sync_queue`, `kv_cache`) supports offline task creation, completion, editing, deletion, dashboard snapshot caching, and queued background sync via `/api/sync`.
 - UI surfaces real-time database status badges: `DATABASE CONNECTED`, `OFFLINE MODE`, and `SYNC PENDING`.
+
+## Production Deployment Diagnostic (2026-12-09)
+- Production URL: `https://shivai-red.vercel.app`; Vercel project: `shivai`.
+- Production Vercel currently has no environment variables configured. `/api/health` reports MongoDB disconnected and `MONGODB_URI` missing; no database credentials or pairing secrets are stored in this repository.
+- Current GET requests to `/api/dashboard`, `/api/settings`, and `/api/tasks`, and POST `/api/planner/daily`, return HTTP 503 because the database is unavailable. GET `/api/auth/session` returns HTTP 200 with `authorized: false` and `needsInitialSetup: true`.
+- POST `/api/auth/pair` in bootstrap mode without a master secret returns HTTP 403 while MongoDB is offline. This is the existing production security check, not an authentication bypass or a route failure. A GET to that route returns 405 because pairing is POST-only.
+- Vercel log searches for HTTP 500 and error-level entries over the last 24 hours returned no logs. The previously reported dashboard HTTP 500 was not reproduced; the currently observed response is 503, and its reported historical cause is unverified.
+- Do not deploy or configure the Android production backend until valid Atlas credentials and a strong `SHIV_MASTER_PAIRING_SECRET` are set in Vercel's production environment and database connectivity is verified. Keep `MONGODB_URI` and all secrets out of client code and Git.
