@@ -16,6 +16,10 @@ import { getISTDateString, getISTHourMinute } from "@/lib/utils";
  * Cloud-schedulable notification & daily automation endpoint.
  * Runs independently of whether the owner's laptop is powered on.
  */
+export async function GET(req: NextRequest) {
+  return POST(req);
+}
+
 export async function POST(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = req.headers.get("authorization") || "";

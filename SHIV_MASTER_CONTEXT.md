@@ -25,8 +25,8 @@
 
 ## Three-Layer Hybrid AI Architecture (Phase 13)
 1. **Layer 1 — Offline Rule Engine (`layer1RuleEngine.ts`)**: Pure TypeScript EN / Gujarati Unicode / Roman Gujarati / Hinglish intent parser + IndexedDB offline queue (`shiv_offline_db`) and sync engine.
-2. **Layer 2 — Local Ollama AI (`ollama.ts`)**: Private local/LAN Ollama client (`OLLAMA_BASE_URL`, `OLLAMA_MODEL=qwen2.5:7b`) with tool calling, structured JSON, and Zod validation.
-3. **Layer 3 — Optional Gemini Cloud AI (`gemini.ts`)**: Server-side multimodal Gemini integration (`gemini-3-flash-preview`) for screenshot/image/PDF Drop Zone extraction and deep analysis fallback, with automatic key rotation across configured keys.
+2. **Layer 2 — Local Ollama AI (`ollama.ts`)**: Private local/LAN Ollama client (`OLLAMA_BASE_URL`, `OLLAMA_MODEL=qwen2.5:7b`) for laptop usage; when running in cloud hosting (`isCloudHostedServer()`), loopback `localhost` Ollama checks are safely bypassed so remote OPPO F29 requests route immediately to Layer 3 Gemini or Layer 1.
+3. **Layer 3 — Optional Gemini Cloud AI (`gemini.ts`)**: Server-side multimodal Gemini integration (`gemini-3-flash-preview`) for screenshot/image/PDF Drop Zone extraction and remote Android AI reasoning.
 
 ## Resilient `DATABASE_OPTIONAL` Startup Mode (Phase 14)
 - `DATABASE_OPTIONAL=true` (default in `.env.local` / `.env.example`) allows SHIV to launch and operate cleanly at `http://localhost:3000` even when MongoDB Atlas is completely unreachable.

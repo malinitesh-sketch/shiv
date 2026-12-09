@@ -61,9 +61,37 @@ export interface OllamaHealthResult {
   error?: string;
 }
 
+export function isCloudHostedServer(): boolean {
+  return Boolean(
+    process.env.VERCEL ||
+      process.env.RAILWAY_ENVIRONMENT ||
+      process.env.FLY_APP_NAME ||
+      process.env.RENDER
+  );
+}
+
+function isLoopbackOllamaUrl(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "::1";
+  } catch {
+    return false;
+  }
+}
+
 export async function checkOllamaHealth(customEndpoint?: string): Promise<OllamaHealthResult> {
   const endpoint = (customEndpoint || getDefaultOllamaBaseUrl()).replace(/\/+$/, "");
   const model = getDefaultOllamaModel();
+
+  if (isCloudHostedServer() && isLoopbackOllamaUrl(endpoint)) {
+    return {
+      available: false,
+      endpoint,
+      model,
+      modelsFound: [],
+      error: "Local laptop Ollama is not reachable from cloud hosting; remote requests route to Gemini / Offline Rule Engine.",
+    };
+  }
 
   if (!isPrivateOllamaUrl(endpoint)) {
     return {
@@ -157,6 +185,7 @@ export async function runOllamaIntentParse(
 ): Promise<ParsedIntent | null> {
   const endpoint = (options?.endpoint || getDefaultOllamaBaseUrl()).replace(/\/+$/, "");
   const model = options?.model || getDefaultOllamaModel();
+  if (isCloudHostedServer() && isLoopbackOllamaUrl(endpoint)) return null;
   if (!isPrivateOllamaUrl(endpoint)) return null;
 
   const systemPrompt = `You are SHIV's local AI Study Manager for Div 4CSE4.
@@ -229,6 +258,7 @@ export async function runOllamaDeepAnalysis(
 ): Promise<{ text: string; model: string } | null> {
   const endpoint = (options?.endpoint || getDefaultOllamaBaseUrl()).replace(/\/+$/, "");
   const model = options?.model || getDefaultOllamaModel();
+  if (isCloudHostedServer() && isLoopbackOllamaUrl(endpoint)) return null;
   if (!isPrivateOllamaUrl(endpoint)) return null;
 
   const controller = new AbortController();

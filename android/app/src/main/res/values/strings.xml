@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SHIV</string>
+    <string name="title_activity_main">SHIV</string>
+    <string name="package_name">com.shiv.study</string>
+    <string name="custom_url_scheme">com.shiv.study</string>
+</resources>
