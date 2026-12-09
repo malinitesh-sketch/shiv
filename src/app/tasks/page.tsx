@@ -1,9 +1,22 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { CalendarDays, Check, CheckCircle2, Pencil, Plus, RefreshCw, Sparkles, Trash2, X } from "lucide-react";
+import {
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { TaskDetailsModal, type TaskDetailTarget } from "@/components/TaskDetailsModal";
 import { Badge, Button, Card, EmptyState } from "@/components/ui";
+import { pushTasksToAndroidHomeWidget } from "@/lib/android/widgetBridge";
 import { getClientCache, setClientCache } from "@/lib/client/dataCache";
 import { getOfflineStorage, type LocalTaskRecord } from "@/lib/offline/db";
 import {
@@ -30,11 +43,13 @@ interface TaskDoc {
   isDailyMission: boolean;
   recurringRule: string;
   rescheduleCount: number;
+  subtasks?: Array<{ id: string; title: string; done: boolean }>;
   syncStatus?: "pending_sync" | "synced";
 }
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState<TaskDoc[]>(() => getClientCache<TaskDoc[]>("tasks_all") || []);
+  const [detailTask, setDetailTask] = useState<TaskDetailTarget | null>(null);
   const [dbStatus, setDbStatus] = useState<"DATABASE CONNECTED" | "OFFLINE MODE">("OFFLINE MODE");
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -121,6 +136,11 @@ export default function TasksPage() {
     setTasks(combined);
     if (filterScope === "all" && filterStatus === "all") {
       setClientCache("tasks_all", combined);
+      const today = getISTDateString(0);
+      pushTasksToAndroidHomeWidget(
+        today,
+        combined.filter((t) => t.scheduledDate === today)
+      );
     }
   }, [filterScope, filterStatus]);
 
@@ -516,6 +536,11 @@ export default function TasksPage() {
                       </Badge>
                       <Badge>{t.scope}</Badge>
                       {t.isDailyMission && <Badge variant="success">Daily Mission</Badge>}
+                      {t.subtasks && t.subtasks.length > 0 && (
+                        <Badge variant="success">
+                          {t.subtasks.filter((s) => s.done).length}/{t.subtasks.length} topics
+                        </Badge>
+                      )}
                       {t.syncStatus === "pending_sync" && <Badge variant="warning">Pending Sync</Badge>}
                       <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
                         <CalendarDays className="h-3 w-3" /> {t.scheduledDate}
@@ -526,6 +551,15 @@ export default function TasksPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDetailTask(t)}
+                    aria-label="Topic steps and details"
+                    title="Topic checklist & details"
+                    className="rounded-lg border p-1.5 text-[var(--accent)] hover:bg-[var(--surface-elevated)]"
+                  >
+                    <MoreHorizontal className="h-3.5 w-3.5" />
+                  </button>
                   <button
                     onClick={() => {
                       setEditingId(t._id);
@@ -562,6 +596,14 @@ export default function TasksPage() {
           )}
         </div>
       </div>
+
+      {detailTask && (
+        <TaskDetailsModal
+          task={detailTask}
+          onClose={() => setDetailTask(null)}
+          onUpdated={() => loadTasks()}
+        />
+      )}
     </AppShell>
   );
 }

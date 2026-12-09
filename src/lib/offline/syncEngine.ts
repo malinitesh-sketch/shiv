@@ -1,5 +1,6 @@
 import { parseLayer1Offline } from "@/lib/ai/layer1RuleEngine";
 import type { AIProviderPreference, ParsedIntent } from "@/lib/ai/types";
+import { suggestSubtopicsForTask } from "@/lib/planner/subtopics";
 import { getISTDateString } from "@/lib/utils";
 import {
   getOfflineStorage,
@@ -108,24 +109,33 @@ export async function runInstructionSmart(
   notifyQueueChanged();
 
   if (localIntent.toolName === "createTask") {
-    await storage.putLocalTask({
-      _id: `local_${operationId}`,
-      operationId,
-      title: String(localIntent.args.title || instruction),
-      category: String(localIntent.args.category || "personal"),
-      priority: (localIntent.args.priority as LocalTaskRecord["priority"]) || "medium",
-      status: "pending",
-      scope: "daily",
-      scheduledDate: String(localIntent.args.scheduledDate || getISTDateString(0)),
-      timeSlot: "any",
-      estimatedMinutes: Number(localIntent.args.estimatedMinutes || 45),
-      isDailyMission: false,
-      recurringRule: "none",
-      rescheduleCount: 0,
-      syncStatus: "pending_sync",
-      updatedAt: nowIso,
-      createdAt: nowIso,
-    });
+    const titleBase = String(localIntent.args.title || instruction);
+    const cat = String(localIntent.args.category || "personal");
+    const subj = String(localIntent.args.subjectCode || "");
+    const batchCount = Math.min(10, Math.max(1, Number(localIntent.args.batchCount || 1)));
+    for (let i = 0; i < batchCount; i++) {
+      const taskTitle = batchCount > 1 ? `${titleBase} #${i + 1}` : titleBase;
+      await storage.putLocalTask({
+        _id: batchCount > 1 ? `local_${operationId}_${i}` : `local_${operationId}`,
+        operationId,
+        title: taskTitle,
+        category: cat,
+        subjectCode: subj,
+        priority: (localIntent.args.priority as LocalTaskRecord["priority"]) || "medium",
+        status: "pending",
+        scope: "daily",
+        scheduledDate: String(localIntent.args.scheduledDate || getISTDateString(0)),
+        timeSlot: "any",
+        estimatedMinutes: Number(localIntent.args.estimatedMinutes || 45),
+        isDailyMission: false,
+        recurringRule: "none",
+        subtasks: suggestSubtopicsForTask(taskTitle, cat, subj),
+        rescheduleCount: 0,
+        syncStatus: "pending_sync",
+        updatedAt: nowIso,
+        createdAt: nowIso,
+      });
+    }
   }
 
   return {
@@ -147,6 +157,7 @@ export async function createTaskSmart(
     estimatedMinutes?: number;
     recurringRule?: string;
     isDailyMission?: boolean;
+    subtasks?: LocalTaskRecord["subtasks"];
   },
   options?: {
     storage?: OfflineStorageAdapter;
@@ -199,6 +210,7 @@ export async function createTaskSmart(
     estimatedMinutes: task.estimatedMinutes || 45,
     isDailyMission: Boolean(task.isDailyMission),
     recurringRule: task.recurringRule || "none",
+    subtasks: task.subtasks || [],
     rescheduleCount: 0,
     syncStatus: "pending_sync",
     updatedAt: nowIso,
@@ -222,7 +234,12 @@ export async function createTaskSmart(
 
 export async function updateTaskSmart(
   taskId: string,
-  patch: Partial<Pick<LocalTaskRecord, "title" | "priority" | "status" | "scheduledDate" | "isDailyMission" | "estimatedMinutes">>,
+  patch: Partial<
+    Pick<
+      LocalTaskRecord,
+      "title" | "description" | "priority" | "status" | "scheduledDate" | "isDailyMission" | "estimatedMinutes" | "subtasks" | "notes"
+    >
+  >,
   options?: {
     storage?: OfflineStorageAdapter;
     fetcher?: typeof fetch;

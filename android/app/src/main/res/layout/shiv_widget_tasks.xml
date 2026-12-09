@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/shiv_widget_bg"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <!-- Header Row with SHIV Monkey Mascot -->
+    <LinearLayout
+        android:id="@+id/widget_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="8dp">
+
+        <ImageView
+            android:id="@+id/widget_monkey"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:contentDescription="SHIV Monkey"
+            android:scaleType="fitCenter"
+            android:src="@drawable/monkey_mascot" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/widget_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="SHIV • Nitesh Sticky"
+                android:textColor="#F8FAFC"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/widget_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="Open SHIV to sync today's tasks"
+                android:textColor="#CBD5E1"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_open_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/shiv_widget_row_bg"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="6dp"
+            android:text="Open"
+            android:textColor="#818CF8"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:paddingVertical="18dp"
+        android:text="No pending tasks for today yet! Tap Open to plan with SHIV."
+        android:textColor="#94A3B8"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <!-- Up to 5 Task Rows with Done Toggle + 3-dot Open -->
+    <LinearLayout
+        android:id="@+id/row_0"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:background="@drawable/shiv_widget_row_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="8dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/check_0" android:layout_width="28dp" android:layout_height="28dp" android:gravity="center" android:text="○" android:textColor="#A5B4FC" android:textSize="16sp" />
+        <TextView android:id="@+id/text_0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F8FAFC" android:textSize="12sp" />
+        <TextView android:id="@+id/more_0" android:layout_width="26dp" android:layout_height="26dp" android:gravity="center" android:text="⋯" android:textColor="#94A3B8" android:textSize="15sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row_1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:background="@drawable/shiv_widget_row_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="8dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/check_1" android:layout_width="28dp" android:layout_height="28dp" android:gravity="center" android:text="○" android:textColor="#A5B4FC" android:textSize="16sp" />
+        <TextView android:id="@+id/text_1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F8FAFC" android:textSize="12sp" />
+        <TextView android:id="@+id/more_1" android:layout_width="26dp" android:layout_height="26dp" android:gravity="center" android:text="⋯" android:textColor="#94A3B8" android:textSize="15sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row_2"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:background="@drawable/shiv_widget_row_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="8dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/check_2" android:layout_width="28dp" android:layout_height="28dp" android:gravity="center" android:text="○" android:textColor="#A5B4FC" android:textSize="16sp" />
+        <TextView android:id="@+id/text_2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F8FAFC" android:textSize="12sp" />
+        <TextView android:id="@+id/more_2" android:layout_width="26dp" android:layout_height="26dp" android:gravity="center" android:text="⋯" android:textColor="#94A3B8" android:textSize="15sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row_3"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:background="@drawable/shiv_widget_row_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="8dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/check_3" android:layout_width="28dp" android:layout_height="28dp" android:gravity="center" android:text="○" android:textColor="#A5B4FC" android:textSize="16sp" />
+        <TextView android:id="@+id/text_3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F8FAFC" android:textSize="12sp" />
+        <TextView android:id="@+id/more_3" android:layout_width="26dp" android:layout_height="26dp" android:gravity="center" android:text="⋯" android:textColor="#94A3B8" android:textSize="15sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/row_4"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:background="@drawable/shiv_widget_row_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="8dp"
+        android:visibility="gone">
+        <TextView android:id="@+id/check_4" android:layout_width="28dp" android:layout_height="28dp" android:gravity="center" android:text="○" android:textColor="#A5B4FC" android:textSize="16sp" />
+        <TextView android:id="@+id/text_4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_weight="1" android:ellipsize="end" android:maxLines="1" android:textColor="#F8FAFC" android:textSize="12sp" />
+        <TextView android:id="@+id/more_4" android:layout_width="26dp" android:layout_height="26dp" android:gravity="center" android:text="⋯" android:textColor="#94A3B8" android:textSize="15sp" />
+    </LinearLayout>
+</LinearLayout>

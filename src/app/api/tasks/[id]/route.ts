@@ -21,6 +21,15 @@ const patchTaskSchema = z.object({
   estimatedMinutes: z.number().int().min(5).max(360).optional(),
   isDailyMission: z.boolean().optional(),
   notes: z.string().optional(),
+  subtasks: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(80),
+        title: z.string().min(1).max(200),
+        done: z.boolean().default(false),
+      })
+    )
+    .optional(),
 });
 
 export async function PATCH(

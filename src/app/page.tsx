@@ -10,6 +10,7 @@ import {
   Code2,
   Flame,
   FolderGit2,
+  MoreHorizontal,
   RefreshCw,
   Send,
   Sparkles,
@@ -19,6 +20,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { AIStatusWidget } from "@/components/AIStatusWidget";
 import { ShivMonkey, type MonkeyState } from "@/components/ShivMonkey";
+import { TaskDetailsModal, type TaskDetailTarget } from "@/components/TaskDetailsModal";
 import { Badge, Button, Card, DashboardSkeleton, ProgressBar } from "@/components/ui";
 import { getClientCache, setClientCache } from "@/lib/client/dataCache";
 import { buildOfflineDashboardFallback } from "@/lib/db/academicDefaults";
@@ -60,6 +62,7 @@ interface DashboardData {
     status: string;
     estimatedMinutes: number;
     subjectCode?: string;
+    subtasks?: Array<{ id: string; title: string; done: boolean }>;
   }>;
   pendingTasks: Array<{
     _id: string;
@@ -123,6 +126,7 @@ export default function DashboardPage() {
   const [aiReply, setAiReply] = useState<{ message: string; actionLogId?: string; requiresConfirmation?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [justCompleted, setJustCompleted] = useState(false);
+  const [detailTask, setDetailTask] = useState<TaskDetailTarget | null>(null);
 
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
 
@@ -608,13 +612,13 @@ export default function DashboardPage() {
                     >
                       <button
                         onClick={() => handleToggleTask(m._id, m.status)}
-                        className="flex items-center gap-3 text-left"
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       >
                         <CheckCircle2
                           className={`h-5 w-5 shrink-0 ${m.status === "completed" ? "text-emerald-500" : "text-[var(--text-muted)]"
                             }`}
                         />
-                        <div>
+                        <div className="min-w-0 flex-1">
                           <p
                             className={`text-sm font-medium ${m.status === "completed" ? "line-through text-[var(--text-muted)]" : ""
                               }`}
@@ -624,17 +628,33 @@ export default function DashboardPage() {
                           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
                             <Badge variant="accent">{m.category}</Badge>
                             {m.subjectCode && <Badge>{m.subjectCode}</Badge>}
+                            {m.subtasks && m.subtasks.length > 0 && (
+                              <Badge variant="success">
+                                {m.subtasks.filter((s) => s.done).length}/{m.subtasks.length} topics
+                              </Badge>
+                            )}
                             <span>{m.estimatedMinutes} min</span>
                             <span>• {m.priority}</span>
                           </div>
                         </div>
                       </button>
-                      <Link
-                        href="/modes"
-                        className="rounded-lg border px-2.5 py-1 text-xs font-medium hover:bg-[var(--surface)]"
-                      >
-                        Focus
-                      </Link>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setDetailTask(m)}
+                          aria-label="Task topic steps"
+                          title="Topic checklist & details"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border text-[var(--text-secondary)] hover:bg-[var(--surface)]"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </button>
+                        <Link
+                          href="/modes"
+                          className="rounded-lg border px-2.5 py-1 text-xs font-medium hover:bg-[var(--surface)]"
+                        >
+                          Focus
+                        </Link>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -695,11 +715,19 @@ export default function DashboardPage() {
               <h2 className="text-sm font-semibold">Pending Tasks ({data.pendingTasks.length})</h2>
               <div className="space-y-2 text-xs">
                 {data.pendingTasks.slice(0, 5).map((t) => (
-                  <div key={t._id} className="flex items-center justify-between rounded-lg border p-2">
+                  <div key={t._id} className="flex items-center justify-between gap-2 rounded-lg border p-2">
                     <span className="truncate font-medium">{t.title}</span>
-                    <span className="ml-2 shrink-0 text-[10px] text-[var(--text-muted)]">
-                      {t.scheduledDate}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="text-[10px] text-[var(--text-muted)]">{t.scheduledDate}</span>
+                      <button
+                        type="button"
+                        onClick={() => setDetailTask({ ...t, status: "pending" })}
+                        aria-label="Open task details"
+                        className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--surface-elevated)]"
+                      >
+                        <MoreHorizontal className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
                 ))}
                 {data.pendingTasks.length === 0 && (
@@ -781,6 +809,13 @@ export default function DashboardPage() {
             </Card>
           </div>
         </div>
+      )}
+      {detailTask && (
+        <TaskDetailsModal
+          task={detailTask}
+          onClose={() => setDetailTask(null)}
+          onUpdated={() => loadDashboard()}
+        />
       )}
     </AppShell>
   );

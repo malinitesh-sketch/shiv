@@ -12,6 +12,7 @@ import {
   MessageSquarePlus,
   Mic,
   MicOff,
+  MoreVertical,
   Palette,
   Pencil,
   Plus,
@@ -107,10 +108,10 @@ const WALLPAPERS: Record<WallpaperKey, WallpaperTheme> = {
     swatch: "from-indigo-950 via-purple-900 to-slate-950",
     surfaceBg:
       "bg-[radial-gradient(ellipse_at_top,_rgba(139,92,246,0.22),_transparent_60%),linear-gradient(160deg,#120d26_0%,#1c1338_52%,#0c0918_100%)] text-slate-100",
-    headerBg: "bg-[#150f2b]/85 border-purple-400/20 text-slate-100",
+    headerBg: "bg-[#150f2b]/95 border-purple-400/20 text-slate-100",
     userBubble: "bg-gradient-to-br from-violet-600 to-indigo-600 text-white shadow-md",
     botBubble: "bg-white/10 border border-purple-300/15 text-slate-100 backdrop-blur-md",
-    composerBg: "bg-[#140e28]/75 border-purple-400/20 backdrop-blur-md",
+    composerBg: "bg-[#140e28]/90 border-purple-400/20 backdrop-blur-md",
     inputBg: "bg-white/10 border-purple-300/20 text-white placeholder:text-purple-200/60",
     mutedText: "text-purple-200/75",
   },
@@ -120,10 +121,10 @@ const WALLPAPERS: Record<WallpaperKey, WallpaperTheme> = {
     swatch: "from-amber-100 via-orange-50 to-stone-100",
     surfaceBg:
       "bg-[radial-gradient(circle_at_top_right,_rgba(245,158,11,0.16),_transparent_55%),linear-gradient(180deg,#fffaf1_0%,#fbf0dc_55%,#f7e6cb_100%)] text-stone-900",
-    headerBg: "bg-[#fff8ec]/90 border-amber-900/10 text-stone-900",
+    headerBg: "bg-[#fff8ec]/95 border-amber-900/10 text-stone-900",
     userBubble: "bg-gradient-to-br from-orange-600 to-amber-600 text-white shadow-md",
-    botBubble: "bg-white/85 border border-amber-900/10 text-stone-900 shadow-sm",
-    composerBg: "bg-[#fff6e6]/80 border-amber-900/10 backdrop-blur-md",
+    botBubble: "bg-white/90 border border-amber-900/10 text-stone-900 shadow-sm",
+    composerBg: "bg-[#fff6e6]/90 border-amber-900/10 backdrop-blur-md",
     inputBg: "bg-white border-amber-900/15 text-stone-900 placeholder:text-stone-400",
     mutedText: "text-stone-600",
     isLight: true,
@@ -134,11 +135,11 @@ const WALLPAPERS: Record<WallpaperKey, WallpaperTheme> = {
     swatch: "from-slate-950 via-blue-950 to-black",
     surfaceBg:
       "bg-[radial-gradient(circle_at_20%_20%,_rgba(56,189,248,0.18),_transparent_45%),radial-gradient(circle_at_80%_70%,_rgba(99,102,241,0.16),_transparent_50%),linear-gradient(180deg,#040711_0%,#091229_55%,#02040a_100%)] text-slate-100",
-    headerBg: "bg-[#050a18]/85 border-sky-400/15 text-slate-100",
+    headerBg: "bg-[#050a18]/95 border-sky-400/15 text-slate-100",
     userBubble: "bg-gradient-to-br from-sky-600 to-indigo-600 text-white shadow-md",
-    botBubble: "bg-slate-900/80 border border-sky-400/15 text-slate-100 backdrop-blur-md",
-    composerBg: "bg-[#050a18]/75 border-sky-400/15 backdrop-blur-md",
-    inputBg: "bg-slate-900/80 border-sky-400/20 text-white placeholder:text-slate-400",
+    botBubble: "bg-slate-900/85 border border-sky-400/15 text-slate-100 backdrop-blur-md",
+    composerBg: "bg-[#050a18]/90 border-sky-400/15 backdrop-blur-md",
+    inputBg: "bg-slate-900/85 border-sky-400/20 text-white placeholder:text-slate-400",
     mutedText: "text-sky-200/70",
   },
   minimal_dark: {
@@ -146,10 +147,10 @@ const WALLPAPERS: Record<WallpaperKey, WallpaperTheme> = {
     label: "Minimal Dark",
     swatch: "from-zinc-900 via-neutral-950 to-black",
     surfaceBg: "bg-[#0b0e14] text-slate-100",
-    headerBg: "bg-[#10141c]/90 border-white/10 text-slate-100",
+    headerBg: "bg-[#10141c]/95 border-white/10 text-slate-100",
     userBubble: "bg-indigo-600 text-white shadow-sm",
     botBubble: "bg-[#171c26] border border-white/10 text-slate-100",
-    composerBg: "bg-[#10141c]/85 border-white/10 backdrop-blur-md",
+    composerBg: "bg-[#10141c]/95 border-white/10 backdrop-blur-md",
     inputBg: "bg-[#181e29] border-white/10 text-white placeholder:text-slate-400",
     mutedText: "text-slate-400",
   },
@@ -168,6 +169,14 @@ const QUICK_PROMPTS = [
   "Plan tomorrow",
   "Show my pending tasks",
 ];
+
+function formatCleanMessage(raw: string): string {
+  if (!raw) return raw;
+  return raw
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/^\s*[\*\-]\s+/gm, "• ");
+}
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -209,22 +218,18 @@ export function AICompanionChat() {
   const [offlineMode, setOfflineMode] = useState(false);
   const [errorBanner, setErrorBanner] = useState("");
   const [statusFeedback, setStatusFeedback] = useState("");
-  const [drawerTab, setDrawerTab] = useState<"none" | "history" | "memory" | "audit" | "engine">("none");
+  const [drawerTab, setDrawerTab] = useState<"none" | "menu" | "history" | "memory" | "engine">("none");
 
   const [wallpaper, setWallpaper] = useState<WallpaperKey>("midnight_purple");
-  const [wallpaperMenuOpen, setWallpaperMenuOpen] = useState(false);
   const [ttsEnabled, setTtsEnabled] = useState(false);
   const [speaking, setSpeaking] = useState(false);
 
-  // Live animated Monkey mood state
   const [monkeyState, setMonkeyState] = useState<MonkeyState>("welcome");
 
-  // Voice input state
   const [voiceLang, setVoiceLang] = useState<"en" | "hi" | "gu">("en");
   const [listening, setListening] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
-  // Memory editor state
   const [newMemoryCategory, setNewMemoryCategory] = useState<MemoryItem["category"]>("preference");
   const [newMemoryContent, setNewMemoryContent] = useState("");
   const [editingMemoryId, setEditingMemoryId] = useState<string | null>(null);
@@ -257,7 +262,9 @@ export function AICompanionChat() {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     try {
       window.speechSynthesis.cancel();
-      const clean = text.replace(/[\u{1F300}-\u{1FAFF}]/gu, "").slice(0, 400);
+      const clean = formatCleanMessage(text)
+        .replace(/[\u{1F300}-\u{1FAFF}]/gu, "")
+        .slice(0, 400);
       const utter = new SpeechSynthesisUtterance(clean);
       utter.rate = 1.03;
       utter.onstart = () => {
@@ -273,14 +280,12 @@ export function AICompanionChat() {
         setMonkeyState("idle");
       };
       window.speechSynthesis.speak(utter);
-    } catch {
-      // ignore TTS failure
-    }
+    } catch {}
   }, []);
 
   const changeWallpaper = (next: WallpaperKey) => {
     setWallpaper(next);
-    setWallpaperMenuOpen(false);
+    setDrawerTab("none");
     try {
       localStorage.setItem(WALLPAPER_KEY, next);
     } catch {}
@@ -481,6 +486,7 @@ export function AICompanionChat() {
 
   const handleClearCurrentConversation = () => {
     setMessages([]);
+    setDrawerTab("none");
     if (activeConvId) {
       saveLocalConversationSnapshot(conversations, activeConvId, []);
     }
@@ -513,6 +519,7 @@ export function AICompanionChat() {
       if (json.result) {
         setStatusFeedback(json.result.message);
         setMonkeyState(approve ? "completed" : "idle");
+        window.dispatchEvent(new CustomEvent("shiv:queue-changed"));
         setMessages((prev) =>
           prev.map((m) =>
             m.tool?.actionLogId === actionLogId
@@ -544,6 +551,7 @@ export function AICompanionChat() {
       });
       const json = (await res.json()) as { ok?: boolean; message?: string };
       setStatusFeedback(json.message || "Action undone.");
+      window.dispatchEvent(new CustomEvent("shiv:queue-changed"));
       if (json.ok) {
         setMessages((prev) =>
           prev.map((m) =>
@@ -786,6 +794,7 @@ export function AICompanionChat() {
                 data: ev.execution.data,
               };
               setMonkeyState(ev.execution.status === "executed" ? "completed" : "working");
+              window.dispatchEvent(new CustomEvent("shiv:queue-changed"));
               setMessages((prev) =>
                 prev.map((m) => (m.id === assistantMsgId ? { ...m, tool: toolInfo } : m))
               );
@@ -951,11 +960,11 @@ export function AICompanionChat() {
 
   return (
     <div className={`relative flex h-full min-h-0 flex-1 flex-col overflow-hidden ${wp.surfaceBg}`}>
-      {/* Full-Screen Messaging Top Bar */}
+      {/* Clean Zero-Overlap Top Chat Header */}
       <header
-        className={`flex shrink-0 items-center justify-between gap-2 border-b px-2.5 sm:px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-md ${wp.headerBg}`}
+        className={`flex shrink-0 items-center justify-between gap-2 border-b px-2.5 sm:px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] ${wp.headerBg}`}
       >
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <Link
             href="/"
             aria-label="Back to Home"
@@ -965,120 +974,63 @@ export function AICompanionChat() {
           </Link>
           <ShivMonkey
             state={monkeyState}
-            size="xs"
+            size="sm"
+            portraitCrop
             onClick={() => {
               setMonkeyState("happy");
               setTimeout(() => setMonkeyState("idle"), 1600);
             }}
             title="SHIV Companion"
           />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <span className="truncate text-sm font-bold leading-none">SHIV</span>
-              <span className="h-2 w-2 rounded-full bg-emerald-400" title="Ready" />
+              <span className="truncate text-sm font-bold leading-tight">SHIV</span>
+              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
             </div>
-            <p className={`truncate text-[10px] ${wp.mutedText}`}>
+            <p className={`truncate text-[11px] leading-tight ${wp.mutedText}`}>
               {sending
-                ? "Thinking..."
+                ? "Thinking for Nitesh..."
                 : listening
-                  ? "Listening to Nitesh..."
+                  ? "Listening..."
                   : speaking
                     ? "Speaking..."
                     : offlineMode
-                      ? "Offline Wingman • Nitesh"
-                      : "Nitesh's Study Companion"}
+                      ? "Offline Wingman"
+                      : "Nitesh's AI Buddy"}
             </p>
           </div>
         </div>
 
+        {/* Strictly 3 compact action buttons so 360px header never crowds or overlaps */}
         <div className="flex shrink-0 items-center gap-1">
           <button
             type="button"
             onClick={toggleTts}
-            title={ttsEnabled ? "Voice Replies ON" : "Voice Replies OFF"}
+            aria-label={ttsEnabled ? "Mute voice replies" : "Speak voice replies"}
             className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
-              ttsEnabled ? "bg-emerald-500/20 text-emerald-400" : "hover:bg-black/10 opacity-80"
+              ttsEnabled ? "bg-emerald-500/20 text-emerald-400" : "hover:bg-black/10 opacity-85"
             }`}
           >
             {ttsEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </button>
 
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setWallpaperMenuOpen((v) => !v)}
-              title="Change Chat Wallpaper"
-              className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-black/10"
-            >
-              <Palette className="h-4 w-4" />
-            </button>
-            {wallpaperMenuOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setWallpaperMenuOpen(false)} />
-                <div className="absolute right-0 z-50 mt-2 w-48 rounded-2xl border bg-[var(--surface)] p-2 text-[var(--text-primary)] shadow-xl">
-                  <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-                    Chat Wallpaper
-                  </p>
-                  {(Object.values(WALLPAPERS) as WallpaperTheme[]).map((theme) => (
-                    <button
-                      key={theme.id}
-                      type="button"
-                      onClick={() => changeWallpaper(theme.id)}
-                      className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium transition ${
-                        wallpaper === theme.id
-                          ? "bg-[var(--accent-soft)] text-[var(--accent)]"
-                          : "hover:bg-[var(--surface-elevated)]"
-                      }`}
-                    >
-                      <span className={`h-4 w-4 rounded-full bg-gradient-to-br border ${theme.swatch}`} />
-                      <span className="flex-1 text-left">{theme.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-
           <button
             type="button"
             onClick={() => setDrawerTab(drawerTab === "history" ? "none" : "history")}
-            title="Chats"
-            className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-              drawerTab === "history" ? "bg-[var(--accent)] text-white" : "hover:bg-black/10"
-            }`}
+            aria-label="Conversations"
+            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-black/10"
           >
             <History className="h-4 w-4" />
           </button>
+
           <button
             type="button"
-            onClick={() => setDrawerTab(drawerTab === "memory" ? "none" : "memory")}
-            title="Memory & Preferences"
-            className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-              drawerTab === "memory" ? "bg-[var(--accent)] text-white" : "hover:bg-black/10"
-            }`}
+            onClick={() => setDrawerTab(drawerTab === "menu" ? "none" : "menu")}
+            aria-label="Chat options and wallpaper"
+            className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-black/10"
           >
-            <Brain className="h-4 w-4" />
+            <MoreVertical className="h-4 w-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => setDrawerTab(drawerTab === "engine" ? "none" : "engine")}
-            title="AI Engine & Audit"
-            className={`flex h-9 w-9 items-center justify-center rounded-xl ${
-              drawerTab === "engine" ? "bg-[var(--accent)] text-white" : "hover:bg-black/10"
-            }`}
-          >
-            <Cpu className="h-4 w-4" />
-          </button>
-          {messages.length > 0 && (
-            <button
-              type="button"
-              onClick={handleClearCurrentConversation}
-              title="Clear Chat"
-              className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-black/10"
-            >
-              <Eraser className="h-4 w-4" />
-            </button>
-          )}
         </div>
       </header>
 
@@ -1094,7 +1046,7 @@ export function AICompanionChat() {
         </div>
       )}
 
-      {/* Quick Prompts Strip (compact single line horizontal scroll) */}
+      {/* Quick Prompts Strip */}
       <div className={`flex shrink-0 items-center gap-1.5 overflow-x-auto border-b px-3 py-1.5 ${wp.composerBg}`}>
         {QUICK_PROMPTS.map((qp) => (
           <button
@@ -1104,7 +1056,7 @@ export function AICompanionChat() {
             onClick={() => sendMessage(qp)}
             className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition active:scale-95 ${
               wp.isLight
-                ? "border-amber-900/15 bg-white/75 text-stone-800 hover:bg-white"
+                ? "border-amber-900/15 bg-white/80 text-stone-800 hover:bg-white"
                 : "border-white/15 bg-white/10 text-slate-100 hover:bg-white/20"
             }`}
           >
@@ -1114,7 +1066,7 @@ export function AICompanionChat() {
       </div>
 
       {/* Scrollable Chat Message Feed (true 1-finger touch scroll) */}
-      <div className="touch-scroll-y min-h-0 flex-1 space-y-3 px-3 py-3 sm:px-5 sm:py-4">
+      <div className="touch-scroll-y min-h-0 flex-1 space-y-3.5 px-3 py-3 sm:px-5 sm:py-4">
         {messages.length === 0 && (
           <div className="mx-auto flex h-full max-w-md flex-col items-center justify-center space-y-3 py-4 text-center">
             <ShivMonkey state={monkeyState} size="lg" />
@@ -1128,35 +1080,44 @@ export function AICompanionChat() {
 
         {messages.map((m) => {
           const isUser = m.role === "user";
-          const isTyping = !isUser && m.streaming && !m.content;
+          const isThinkingRow = !isUser && m.streaming && !m.content;
+          const cleanDisplay = isUser ? m.content : formatCleanMessage(m.content);
           return (
             <div
               key={m.id}
               className={`shiv-fade-up flex items-end gap-2 ${isUser ? "flex-row-reverse" : "flex-row"}`}
             >
               {isUser ? (
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-500 text-white shadow">
-                  <User className="h-3.5 w-3.5" />
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500 text-white shadow">
+                  <User className="h-4 w-4" />
                 </div>
               ) : (
-                <ShivMonkey state={m.streaming ? "talking" : "idle"} size="xs" showBadge={false} />
+                <ShivMonkey
+                  state={isThinkingRow ? "thinking" : m.streaming ? "talking" : "idle"}
+                  size={isThinkingRow ? "sm" : "xs"}
+                  portraitCrop
+                  showBadge={isThinkingRow}
+                />
               )}
 
-              <div className={`flex max-w-[84%] sm:max-w-[74%] flex-col space-y-1 ${isUser ? "items-end" : "items-start"}`}>
+              <div className={`flex max-w-[82%] sm:max-w-[74%] flex-col space-y-1 ${isUser ? "items-end" : "items-start"}`}>
                 <div
                   className={`rounded-2xl px-3.5 py-2.5 text-[13.5px] sm:text-sm leading-relaxed whitespace-pre-wrap break-words ${
                     isUser ? `rounded-br-sm ${wp.userBubble}` : `rounded-bl-sm ${wp.botBubble}`
                   }`}
                 >
-                  {isTyping ? (
-                    <span className="inline-flex items-center gap-1 py-0.5" aria-label="SHIV is typing">
-                      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70 animate-bounce [animation-delay:-0.25s]" />
-                      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70 animate-bounce [animation-delay:-0.12s]" />
-                      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-70 animate-bounce" />
+                  {isThinkingRow ? (
+                    <span className="inline-flex items-center gap-2 py-0.5 text-xs font-medium" aria-label="SHIV is thinking">
+                      <span>SHIV thinking</span>
+                      <span className="inline-flex gap-1">
+                        <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80 animate-bounce [animation-delay:-0.25s]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80 animate-bounce [animation-delay:-0.12s]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80 animate-bounce" />
+                      </span>
                     </span>
                   ) : (
                     <>
-                      {m.content}
+                      {cleanDisplay}
                       {m.streaming && (
                         <span className="ml-1 inline-block h-3.5 w-1.5 align-middle bg-current opacity-70 animate-pulse" />
                       )}
@@ -1166,7 +1127,7 @@ export function AICompanionChat() {
 
                 {/* Inline Tool Card */}
                 {m.tool && (
-                  <div className="w-full rounded-xl border border-emerald-400/25 bg-[var(--surface)]/90 px-3 py-2 text-xs text-[var(--text-primary)] space-y-1.5 backdrop-blur">
+                  <div className="w-full rounded-xl border border-emerald-400/25 bg-[var(--surface)]/95 px-3 py-2 text-xs text-[var(--text-primary)] space-y-1.5 backdrop-blur">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-[var(--accent)]">Action: {m.tool.toolName}</span>
                       <Badge
@@ -1239,7 +1200,7 @@ export function AICompanionChat() {
           e.preventDefault();
           sendMessage();
         }}
-        className={`flex shrink-0 items-center gap-1.5 sm:gap-2 border-t px-2.5 py-2.5 sm:px-4 ${wp.composerBg}`}
+        className={`flex shrink-0 items-center gap-1.5 sm:gap-2 border-t px-2.5 py-2 sm:px-4 ${wp.composerBg}`}
       >
         <select
           aria-label="Voice language"
@@ -1282,18 +1243,21 @@ export function AICompanionChat() {
         </Button>
       </form>
 
-      {/* Slide-over Drawer for History / Memory / Engine & Audit */}
+      {/* Top-Level Full Modal Sheet (Rendered outside header so never clipped or overlapping!) */}
       {drawerTab !== "none" && (
         <div
-          className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/55 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-[2px] md:items-center"
           onClick={() => setDrawerTab("none")}
         >
           <div
-            className="touch-scroll-y w-full max-h-[82dvh] md:max-w-xl rounded-t-3xl md:rounded-2xl border bg-[var(--surface)] p-4 text-[var(--text-primary)] shadow-2xl"
+            className="touch-scroll-y max-h-[84dvh] w-full rounded-t-3xl border bg-[var(--surface)] p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-[var(--text-primary)] shadow-2xl md:max-w-xl md:rounded-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-3 flex items-center justify-between border-b pb-2.5">
+            <div className="mb-3 flex items-center justify-between gap-2 border-b pb-2.5">
               <div className="flex flex-wrap gap-1.5">
+                <Button size="sm" variant={drawerTab === "menu" ? "primary" : "secondary"} onClick={() => setDrawerTab("menu")}>
+                  <Palette className="h-3.5 w-3.5" /> Themes
+                </Button>
                 <Button size="sm" variant={drawerTab === "history" ? "primary" : "secondary"} onClick={() => setDrawerTab("history")}>
                   <History className="h-3.5 w-3.5" /> Chats
                 </Button>
@@ -1301,18 +1265,54 @@ export function AICompanionChat() {
                   <Brain className="h-3.5 w-3.5" /> Memory ({memories.length})
                 </Button>
                 <Button size="sm" variant={drawerTab === "engine" ? "primary" : "secondary"} onClick={() => setDrawerTab("engine")}>
-                  <ShieldCheck className="h-3.5 w-3.5" /> Engine &amp; Audit
+                  <ShieldCheck className="h-3.5 w-3.5" /> Engine
                 </Button>
               </div>
               <button
                 type="button"
                 onClick={() => setDrawerTab("none")}
                 aria-label="Close drawer"
-                className="flex h-9 w-9 items-center justify-center rounded-xl hover:bg-[var(--surface-elevated)]"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl hover:bg-[var(--surface-elevated)]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
+
+            {drawerTab === "menu" && (
+              <div className="space-y-4">
+                <div>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                    Chat Wallpaper Theme
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {(Object.values(WALLPAPERS) as WallpaperTheme[]).map((theme) => (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        onClick={() => changeWallpaper(theme.id)}
+                        className={`flex items-center gap-2.5 rounded-xl border p-3 text-left text-xs font-medium transition ${
+                          wallpaper === theme.id
+                            ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
+                            : "hover:bg-[var(--surface-elevated)]"
+                        }`}
+                      >
+                        <span className={`h-6 w-6 shrink-0 rounded-full border bg-gradient-to-br ${theme.swatch}`} />
+                        <span className="truncate">{theme.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 border-t pt-3">
+                  <Button size="sm" variant="secondary" onClick={handleNewConversation} className="flex-1">
+                    <MessageSquarePlus className="h-4 w-4" /> New Chat
+                  </Button>
+                  <Button size="sm" variant="danger" onClick={handleClearCurrentConversation} className="flex-1">
+                    <Eraser className="h-4 w-4" /> Clear Chat
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {drawerTab === "history" && (
               <div className="space-y-3">
@@ -1331,7 +1331,7 @@ export function AICompanionChat() {
                         activeConvId === conv.id ? "border-[var(--accent)] bg-[var(--accent-soft)]" : ""
                       }`}
                     >
-                      <span className="truncate flex-1 font-medium">{conv.title || "Study Chat"}</span>
+                      <span className="flex-1 truncate font-medium">{conv.title || "Study Chat"}</span>
                       <button
                         type="button"
                         onClick={(e) => {
@@ -1381,7 +1381,7 @@ export function AICompanionChat() {
                       <div className="min-w-0 flex-1 space-y-1">
                         <Badge variant="accent">{mem.category}</Badge>
                         {editingMemoryId === mem.id ? (
-                          <div className="flex gap-1.5 mt-1">
+                          <div className="mt-1 flex gap-1.5">
                             <input
                               className="min-w-0 flex-1 rounded border bg-[var(--surface-elevated)] px-2 py-1 text-xs"
                               value={editingMemoryText}
@@ -1397,7 +1397,7 @@ export function AICompanionChat() {
                           <p className="break-words">{mem.content}</p>
                         )}
                       </div>
-                      <div className="flex gap-1 shrink-0">
+                      <div className="flex shrink-0 gap-1">
                         <Button
                           size="sm"
                           variant="ghost"
@@ -1422,7 +1422,9 @@ export function AICompanionChat() {
               <div className="space-y-4">
                 <AIStatusWidget onSyncComplete={loadInitialData} />
                 <Card className="space-y-2 p-3">
-                  <h3 className="text-xs font-semibold">Recent AI Action Audit Log ({auditLogs.length})</h3>
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold">
+                    <Cpu className="h-3.5 w-3.5 text-[var(--accent)]" /> Recent AI Action Audit Log ({auditLogs.length})
+                  </h3>
                   {auditLogs.slice(0, 8).map((log) => (
                     <div key={log._id} className="flex items-center justify-between gap-2 rounded-xl border p-2 text-xs">
                       <div className="min-w-0">
@@ -1430,7 +1432,7 @@ export function AICompanionChat() {
                           <Badge variant="accent">{log.toolName}</Badge>
                           <Badge>{log.status}</Badge>
                         </div>
-                        <p className="truncate font-medium mt-0.5">{log.message}</p>
+                        <p className="mt-0.5 truncate font-medium">{log.message}</p>
                       </div>
                       {log.status === "executed" && (
                         <Button size="sm" variant="secondary" onClick={() => handleUndo(log._id)}>

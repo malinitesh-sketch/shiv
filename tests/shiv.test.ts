@@ -36,6 +36,7 @@ import {
 } from "@/lib/offline/syncEngine";
 import { checkRateLimit } from "@/lib/security/rateLimit";
 import { sanitizeFilename, validateUpload } from "@/lib/security/upload";
+import { suggestSubtopicsForTask } from "@/lib/planner/subtopics";
 import { getISTDateString, getISTGreeting } from "@/lib/utils";
 
 describe("SHIV Phase 13 Layer 1 — Offline Multilingual Rule Engine", () => {
@@ -611,6 +612,27 @@ describe("SHIV Personal AI Companion — Chat, Autonomous Tools, Memory & Securi
     }
     const noDoneReply = noDoneStream.find((e) => e.type === "done");
     expect(noDoneReply && noDoneReply.type === "done" ? noDoneReply.fullText : "").toContain("No worries");
+
+    // 9. Topic step decomposition (Linked List / DSA subtopics + offline subtask checklist tick persistence)
+    const llSteps = suggestSubtopicsForTask("Linked List Java DSA", "dsa");
+    expect(llSteps.length).toBeGreaterThanOrEqual(5);
+    expect(llSteps.some((s) => /Reverse Linked List/i.test(s.title))).toBe(true);
+
+    const subAdapter = new MemoryOfflineAdapter();
+    const createdWithSubs = await createTaskSmart(
+      {
+        title: "Linked List Java DSA",
+        category: "dsa",
+        priority: "high",
+        scheduledDate: getISTDateString(0),
+        subtasks: llSteps,
+      },
+      { storage: subAdapter, isOnline: false }
+    );
+    const ticked = llSteps.map((s, i) => (i === 0 ? { ...s, done: true } : s));
+    await updateTaskSmart(createdWithSubs.task._id, { subtasks: ticked }, { storage: subAdapter, isOnline: false });
+    const storedAfterTick = await subAdapter.getLocalTasks();
+    expect(storedAfterTick[0].subtasks?.filter((s) => s.done)).toHaveLength(1);
 
     process.env.DATABASE_OPTIONAL = prevOpt;
   });

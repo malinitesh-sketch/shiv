@@ -12,11 +12,19 @@ export interface QueuedOperation {
   createdAt: string;
 }
 
+export interface LocalTaskSubtopic {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
 export interface LocalTaskRecord {
   _id: string; // server _id or local_op_* id
   operationId?: string;
   title: string;
   description?: string;
+  subtasks?: LocalTaskSubtopic[];
+  notes?: string;
   category: string;
   subjectCode?: string;
   priority: "low" | "medium" | "high" | "critical";

@@ -23,6 +23,15 @@ const createTaskSchema = z.object({
   recurringRule: z.enum(["none", "daily", "weekly", "sunday"]).default("none"),
   dependencies: z.array(z.string()).default([]),
   notes: z.string().max(2000).optional(),
+  subtasks: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(80),
+        title: z.string().min(1).max(200),
+        done: z.boolean().default(false),
+      })
+    )
+    .optional(),
   operationId: z.string().max(120).optional(),
 });
 

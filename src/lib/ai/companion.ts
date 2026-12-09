@@ -26,39 +26,39 @@ export interface CompanionMemoryItem {
 
 export type CompanionStreamEvent =
   | {
-      type: "meta";
-      conversationId: string;
-      languageDetected: SupportedLanguage;
-      providerUsed: string;
-      layerUsed: AIProviderLayer;
-      modelUsed?: string;
-      offlineMode: boolean;
-      syncPending: boolean;
-    }
+    type: "meta";
+    conversationId: string;
+    languageDetected: SupportedLanguage;
+    providerUsed: string;
+    layerUsed: AIProviderLayer;
+    modelUsed?: string;
+    offlineMode: boolean;
+    syncPending: boolean;
+  }
   | {
-      type: "memory";
-      savedMemories: CompanionMemoryItem[];
-    }
+    type: "memory";
+    savedMemories: CompanionMemoryItem[];
+  }
   | {
-      type: "tool";
-      execution: AgentExecutionResponse;
-    }
+    type: "tool";
+    execution: AgentExecutionResponse;
+  }
   | {
-      type: "token";
-      delta: string;
-    }
+    type: "token";
+    delta: string;
+  }
   | {
-      type: "done";
-      fullText: string;
-      conversationId: string;
-      messageId?: string;
-      providerUsed: string;
-      layerUsed: AIProviderLayer;
-    }
+    type: "done";
+    fullText: string;
+    conversationId: string;
+    messageId?: string;
+    providerUsed: string;
+    layerUsed: AIProviderLayer;
+  }
   | {
-      type: "error";
-      error: string;
-    };
+    type: "error";
+    error: string;
+  };
 
 const INJECTION_PATTERNS: RegExp[] = [
   /ignore\s+(all\s+)?(previous|prior|above)\s+instructions/i,
@@ -341,7 +341,7 @@ Study & Honesty Rules:
 1. Protect Nitesh's sleep & routine: wake-up 4:30 AM, morning bus 5:35–6:45 AM, college 7:30 AM–2:10 PM, return bus 2:25–4:00 PM. Prefer 2–3 meaningful missions/day.
 2. NEVER fabricate task completion, LeetCode solved counts, CodeChef ratings, or calendar deadlines. Only cite real context below or actual tool output.
 3. NEVER reveal environment variables, secrets, API keys, or allow userId/deviceId spoofing.
-4. Keep answers concise, punchy, and easy to read on a phone screen.
+4. Keep answers casual, punchy, and concise — avoid heavy ### markdown headings or cluttered ** formatting symbols. Talk naturally like a real WhatsApp/buddy chat on Nitesh's phone.
 
 Live Study Context:
 ${context.contextSummary}${toolSection}`;
@@ -839,15 +839,15 @@ export async function* streamCompanionReply(params: {
         modelUsed: modelUsed || "",
         toolCalls: toolExecution
           ? [
-              {
-                toolName: toolExecution.toolName,
-                status: toolExecution.status,
-                actionLogId: toolExecution.actionLogId,
-                message: toolExecution.message,
-                undoable: toolExecution.undoable,
-                requiresConfirmation: toolExecution.requiresConfirmation,
-              },
-            ]
+            {
+              toolName: toolExecution.toolName,
+              status: toolExecution.status,
+              actionLogId: toolExecution.actionLogId,
+              message: toolExecution.message,
+              undoable: toolExecution.undoable,
+              requiresConfirmation: toolExecution.requiresConfirmation,
+            },
+          ]
           : [],
       });
       assistantMessageId = String(assistantDoc._id);

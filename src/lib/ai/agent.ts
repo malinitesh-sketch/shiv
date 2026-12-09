@@ -14,6 +14,7 @@ import {
   WeeklyReportModel,
 } from "@/lib/db/models";
 import { generateDailyPlan, rescheduleMissedTasks } from "@/lib/planner/dailyPlanner";
+import { suggestSubtopicsForTask } from "@/lib/planner/subtopics";
 import { getDayNameFromDateString, getISTDateString } from "@/lib/utils";
 import { aiProviderManager } from "./manager";
 import { parseInstructionWithProvider } from "./provider";
@@ -370,6 +371,7 @@ async function executeValidatedTool(
       }
       const created = await TaskModel.create({
         ...taskFields,
+        subtasks: suggestSubtopicsForTask(taskFields.title, taskFields.category, taskFields.subjectCode),
         status: "pending",
         scope: "daily",
         source: "ai_agent",

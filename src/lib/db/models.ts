@@ -192,9 +192,16 @@ const SyllabusUnitSchema = new Schema<ISyllabusUnit>(
 );
 SyllabusUnitSchema.index({ subjectCode: 1, unitNumber: 1 }, { unique: true });
 
+export interface ITaskSubtopic {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
 export interface ITask extends Document {
   title: string;
   description: string;
+  subtasks: ITaskSubtopic[];
   category:
     | "college"
     | "dsa"
@@ -234,6 +241,16 @@ const TaskSchema = new Schema<ITask>(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
     description: { type: String, default: "", maxlength: 2000 },
+    subtasks: {
+      type: [
+        {
+          id: { type: String, required: true },
+          title: { type: String, required: true, maxlength: 200 },
+          done: { type: Boolean, default: false },
+        },
+      ],
+      default: [],
+    },
     category: {
       type: String,
       enum: ["college", "dsa", "leetcode", "codechef", "java", "python", "project", "revision", "personal"],
